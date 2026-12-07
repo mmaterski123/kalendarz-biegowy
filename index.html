@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalendarz biegowy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9eef1;--card:#fff;--ink:#12222b;--mute:#5d6e78;--line:#d3dce1;--green:#1e5b45;
+--signed:#1e5b45;--keen:#2f8f6b;--maybe:#b7791f;--unlikely:#6b7a83;--out:#a63d40}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif}
+h1,h2,.day{font-family:"Barlow Condensed",sans-serif;font-weight:700}
+main{max-width:760px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;gap:12px;padding:12px 0 20px}
+header h1{font-size:2rem;margin:0;flex:1;line-height:1}
+.me{display:flex;align-items:center;gap:8px;font-size:.9rem}
+img.av{width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--line)}
+button,.btn{font:inherit;cursor:pointer;border:1px solid var(--ink);background:transparent;color:var(--ink);padding:6px 12px;border-radius:6px}
+button.primary{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #1f6feb;outline-offset:2px}
+.bar{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap}
+.bar label{font-size:.9rem;color:var(--mute)}
+.event{background:var(--card);border-radius:10px;display:grid;grid-template-columns:84px 1fr;margin-bottom:14px;overflow:hidden;border:1px solid var(--line)}
+.date{background:var(--ink);color:#fff;text-align:center;padding:12px 4px}
+.day{font-size:2.8rem;line-height:1}
+.mon{font-size:.9rem}
+.body{padding:14px 16px;min-width:0}
+.body h2{margin:0 0 2px;font-size:1.6rem;line-height:1.1}
+.facts{color:var(--mute);margin:0 0 6px}
+.badge{display:inline-block;padding:0 8px;border-radius:4px;font-size:.85rem;font-weight:600;border:1px solid currentColor}
+.s-open{color:var(--green)}.s-few{color:var(--maybe)}.s-full{color:var(--out)}.s-unknown{color:var(--unlikely)}
+.desc{margin:8px 0;white-space:pre-line;max-width:70ch}
+.rsvp{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.rsvp button{font-size:.88rem;padding:4px 10px;border-radius:999px;border-color:var(--line)}
+.rsvp button[aria-pressed=true]{color:#fff;font-weight:600}
+.who{font-size:.9rem;color:var(--mute)}
+.who div{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
+.who b{color:var(--ink);font-weight:600;min-width:140px}
+.who span{display:inline-flex;align-items:center;gap:4px;margin-right:6px}
+.owner{margin-top:8px;display:flex;gap:8px}
+.owner button{font-size:.85rem;padding:2px 10px;border-color:var(--line)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.center{text-align:center;padding:48px 16px}
+dialog{border:none;border-radius:10px;padding:20px;width:min(520px,94vw)}
+dialog::backdrop{background:#12222b99}
+dialog label{display:block;margin:10px 0 2px;font-weight:600;font-size:.9rem}
+dialog input,dialog select,dialog textarea{width:100%;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.err{color:var(--out)}
+@media(max-width:480px){.event{grid-template-columns:64px 1fr}.day{font-size:2.2rem}.who b{min-width:100%}}
+</style>
+</head>
+<body>
+<main id="app"><p class="center">Ładowanie…</p></main>
+<dialog id="dlg"></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// === KONFIGURACJA: wklej z Supabase → Project Settings → API ===
+const SUPABASE_URL = "https://tedpejlgoihadwodhkip.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_XOYjaSYvk_S1T8lotpzyIA_3icurGUM";
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const STATUSES = [["signed","Zapisałem/am się"],["keen","Chętnie pobiegnę"],["maybe","Prawdopodobnie będę"],["unlikely","Raczej nie"],["out","Odpadam"]];
+const SPOTS = {open:"Są miejsca",few:"Ostatnie miejsca",full:"Brak miejsc",unknown:"Miejsca: brak info"};
+const S = {session:null,me:null,events:[],rsvps:[],users:{},pending:[],past:false,error:""};
+const $ = s => document.querySelector(s);
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const avatar = u => u?.avatar_url ? `<img class="av" src="${esc(u.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<img class="av" alt="">`;
+
+sb.auth.onAuthStateChange((_e, session) => { S.session = session; load(); });
+
+async function load() {
+  if (!S.session) return render();
+  const uid = S.session.user.id;
+  const { data: me } = await sb.from("allowed_users").select("*").eq("user_id", uid).maybeSingle();
+  S.me = me;
+  if (me?.approved) {
+    const [ev, rs, us] = await Promise.all([
+      sb.from("events").select("*").order("event_date"),
+      sb.from("rsvps").select("*"),
+      sb.from("allowed_users").select("*")
+    ]);
+    S.events = ev.data || []; S.rsvps = rs.data || [];
+    S.users = Object.fromEntries((us.data || []).filter(u => u.approved).map(u => [u.user_id, u]));
+    S.pending = me.is_admin ? (us.data || []).filter(u => !u.approved) : [];
+  }
+  render();
+}
+
+function render() {
+  const app = $("#app");
+  if (!S.session) {
+    app.innerHTML = `<div class="center"><h1>Kalendarz biegowy</h1><p>Biegi, na które wybierają się znajomi.</p>
+      <button class="primary" id="login">Zaloguj przez Facebooka</button></div>`;
+    return;
+  }
+  if (!S.me?.approved) {
+    app.innerHTML = `<div class="center"><h1>Czekasz na zatwierdzenie</h1>
+      <p>Twoje konto jest zalogowane, ale admin musi Cię jeszcze dopuścić. Spróbuj ponownie później.</p>
+      <button id="logout">Wyloguj</button></div>`;
+    return;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const list = S.events.filter(e => S.past || e.event_date >= today);
+  app.innerHTML = `
+    <header><h1>Kalendarz biegowy</h1>
+      <div class="me">${avatar(S.me)}<span>${esc(S.me.name)}</span><button id="logout">Wyloguj</button></div></header>
+    ${S.pending.length ? `<div class="panel"><b>Do zatwierdzenia</b>${S.pending.map(u =>
+      `<p style="display:flex;align-items:center;gap:8px;margin:8px 0">${avatar(u)}<span style="flex:1">${esc(u.name || "Bez nazwy")}</span>
+      <button class="primary" data-approve="${u.user_id}">Zatwierdź</button></p>`).join("")}</div>` : ""}
+    <div class="bar"><button class="primary" id="add">Dodaj bieg</button>
+      <label><input type="checkbox" id="past" ${S.past ? "checked" : ""}> Pokaż minione</label></div>
+    ${S.error ? `<p class="err">${esc(S.error)}</p>` : ""}
+    ${list.length ? list.map(card).join("") : `<div class="panel center">Brak biegów. Dodaj pierwszy.</div>`}`;
+}
+
+function card(e) {
+  const d = new Date(e.event_date + "T00:00");
+  const mine = S.rsvps.find(r => r.event_id === e.id && r.user_id === S.me.user_id)?.status;
+  const canEdit = e.created_by === S.me.user_id || S.me.is_admin;
+  const who = STATUSES.map(([k, label]) => {
+    const people = S.rsvps.filter(r => r.event_id === e.id && r.status === k).map(r => S.users[r.user_id]).filter(Boolean);
+    return people.length ? `<div><b>${label} (${people.length})</b>${people.map(u => `<span>${avatar(u)}${esc(u.name)}</span>`).join("")}</div>` : "";
+  }).join("");
+  const facts = [e.distance, e.fee ? "wpisowe " + e.fee : ""].filter(Boolean).map(esc).join(" · ");
+  return `<article class="event">
+    <div class="date"><div class="day">${d.getDate()}</div><div class="mon">${d.toLocaleDateString("pl-PL",{month:"short"})} ${d.getFullYear()}</div></div>
+    <div class="body"><h2>${esc(e.name)}</h2>
+      <p class="facts">${facts} <span class="badge s-${e.spots}">${SPOTS[e.spots]}</span></p>
+      ${e.description ? `<p class="desc">${esc(e.description)}</p>` : ""}
+      ${/^https?:\/\//.test(e.url || "") ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">Strona biegu</a>` : ""}
+      <div class="rsvp" role="group" aria-label="Twój status">${STATUSES.map(([k, l]) =>
+        `<button data-rsvp="${e.id}" data-status="${k}" aria-pressed="${mine === k}" style="${mine === k ? `background:var(--${k});border-color:var(--${k})` : ""}">${l}</button>`).join("")}</div>
+      <div class="who">${who}</div>
+      ${canEdit ? `<div class="owner"><button data-edit="${e.id}">Edytuj</button><button data-del="${e.id}">Usuń</button></div>` : ""}
+    </div></article>`;
+}
+
+function openForm(e = {}) {
+  const dlg = $("#dlg");
+  dlg.innerHTML = `<form method="dialog" id="f"><h2>${e.id ? "Edytuj bieg" : "Dodaj bieg"}</h2>
+    <label>Nazwa</label><input name="name" required value="${esc(e.name)}">
+    <label>Data</label><input name="event_date" type="date" required value="${esc(e.event_date)}">
+    <label>Dystans</label><input name="distance" placeholder="np. 21,1 km" value="${esc(e.distance)}">
+    <label>Wpisowe</label><input name="fee" placeholder="np. 90 zł" value="${esc(e.fee)}">
+    <label>Miejsca</label><select name="spots">${Object.entries(SPOTS).map(([k, v]) =>
+      `<option value="${k}" ${(e.spots || "unknown") === k ? "selected" : ""}>${v}</option>`).join("")}</select>
+    <label>Link do zapisów</label><input name="url" type="url" placeholder="https://" value="${esc(e.url)}">
+    <label>Opis</label><textarea name="description" rows="4">${esc(e.description)}</textarea>
+    <div class="row"><button type="button" id="cancel">Anuluj</button><button class="primary" type="submit">Zapisz</button></div></form>`;
+  dlg.showModal();
+  $("#cancel").onclick = () => dlg.close();
+  $("#f").onsubmit = async ev => {
+    ev.preventDefault();
+    const v = Object.fromEntries(new FormData(ev.target));
+    const { error } = e.id ? await sb.from("events").update(v).eq("id", e.id) : await sb.from("events").insert(v);
+    dlg.close(); S.error = error ? "Nie udało się zapisać biegu: " + error.message : ""; load();
+  };
+}
+
+document.addEventListener("click", async ev => {
+  const t = ev.target.closest("button"); if (!t) return;
+  if (t.id === "login") sb.auth.signInWithOAuth({ provider: "facebook", options: { redirectTo: location.origin + location.pathname } });
+  else if (t.id === "logout") { await sb.auth.signOut(); S.me = null; }
+  else if (t.id === "add") openForm();
+  else if (t.dataset.edit) openForm(S.events.find(e => e.id === t.dataset.edit));
+  else if (t.dataset.del) { if (confirm("Usunąć ten bieg?")) { await sb.from("events").delete().eq("id", t.dataset.del); load(); } }
+  else if (t.dataset.approve) { await sb.from("allowed_users").update({ approved: true }).eq("user_id", t.dataset.approve); load(); }
+  else if (t.dataset.rsvp) {
+    const cur = S.rsvps.find(r => r.event_id === t.dataset.rsvp && r.user_id === S.me.user_id);
+    const { error } = cur?.status === t.dataset.status
+      ? await sb.from("rsvps").delete().eq("event_id", t.dataset.rsvp).eq("user_id", S.me.user_id)
+      : await sb.from("rsvps").upsert({ event_id: t.dataset.rsvp, user_id: S.me.user_id, status: t.dataset.status });
+    S.error = error ? "Nie udało się zapisać statusu: " + error.message : ""; load();
+  }
+});
+document.addEventListener("change", ev => { if (ev.target.id === "past") { S.past = ev.target.checked; render(); } });
+</script>
+</body>
+</html>
