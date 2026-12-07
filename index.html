@@ -38,6 +38,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .rsvp button[aria-pressed=true]{color:#fff;font-weight:600}
 .who{font-size:.9rem;color:var(--mute)}
 .who div{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
+.race{border-top:1px solid var(--line);padding:12px 0 4px;margin-top:12px}.race h3{margin:0;font:700 1.3rem/1.1 "Barlow Condensed",sans-serif}.day.multi{font-size:2.1rem}.rf{border:1px solid var(--line);border-radius:8px;margin:10px 0;padding:4px 10px 10px}.rf .g{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}dialog{max-height:92vh;overflow:auto}
 .who b{color:var(--ink);font-weight:600;min-width:140px}
 .who span{display:inline-flex;align-items:center;gap:4px;margin-right:6px}
 .owner{margin-top:8px;display:flex;gap:8px}
@@ -66,7 +67,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_XOYjaSYvk_S1T8lotpzyIA_3icurGUM";
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const STATUSES = [["signed","Zapisałem/am się"],["keen","Chętnie pobiegnę"],["maybe","Prawdopodobnie będę"],["unlikely","Raczej nie"],["out","Odpadam"]];
 const SPOTS = {open:"Są miejsca",few:"Ostatnie miejsca",full:"Brak miejsc",unknown:"Miejsca: brak info"};
-const S = {session:null,me:null,events:[],rsvps:[],users:{},pending:[],past:false,error:""};
+const S = {races:[],session:null,me:null,events:[],rsvps:[],users:{},pending:[],past:false,error:""};
 const $ = s => document.querySelector(s);
 const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const avatar = u => u?.avatar_url ? `<img class="av" src="${esc(u.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<img class="av" alt="">`;
@@ -79,12 +80,13 @@ async function load() {
   const { data: me } = await sb.from("allowed_users").select("*").eq("user_id", uid).maybeSingle();
   S.me = me;
   if (me?.approved) {
-    const [ev, rs, us] = await Promise.all([
+    const [ev, rs, rc, us] = await Promise.all([
       sb.from("events").select("*").order("event_date"),
       sb.from("rsvps").select("*"),
+      sb.from("event_races").select("*"),
       sb.from("allowed_users").select("*")
     ]);
-    S.events = ev.data || []; S.rsvps = rs.data || [];
+    S.events = ev.data || []; S.rsvps = rs.data || []; S.races = rc.data || [];
     S.users = Object.fromEntries((us.data || []).filter(u => u.approved).map(u => [u.user_id, u]));
     S.pending = me.is_admin ? (us.data || []).filter(u => !u.approved) : [];
   }
@@ -105,60 +107,102 @@ function render() {
     return;
   }
   const today = new Date().toISOString().slice(0, 10);
-  const list = S.events.filter(e => S.past || e.event_date >= today);
+  const list = S.events.filter(e => S.past || (e.end_date || e.event_date) >= today);
   app.innerHTML = `
     <header><h1>Kalendarz biegowy</h1>
       <div class="me">${avatar(S.me)}<span>${esc(S.me.name)}</span><button id="logout">Wyloguj</button></div></header>
     ${S.pending.length ? `<div class="panel"><b>Do zatwierdzenia</b>${S.pending.map(u =>
       `<p style="display:flex;align-items:center;gap:8px;margin:8px 0">${avatar(u)}<span style="flex:1">${esc(u.name || "Bez nazwy")}</span>
       <button class="primary" data-approve="${u.user_id}">Zatwierdź</button></p>`).join("")}</div>` : ""}
-    <div class="bar"><button class="primary" id="add">Dodaj bieg</button>
+    <div class="bar"><button class="primary" id="add">Dodaj wydarzenie</button>
       <label><input type="checkbox" id="past" ${S.past ? "checked" : ""}> Pokaż minione</label></div>
     ${S.error ? `<p class="err">${esc(S.error)}</p>` : ""}
-    ${list.length ? list.map(card).join("") : `<div class="panel center">Brak biegów. Dodaj pierwszy.</div>`}`;
+    ${list.length ? list.map(card).join("") : `<div class="panel center">Brak wydarzeń. Dodaj pierwsze.</div>`}`;
+}
+
+const fmt = (d, o) => new Date(d + "T00:00").toLocaleDateString("pl-PL", o);
+const isUrl = u => /^https?:\/\//.test(u || "");
+
+function raceHtml(r) {
+  const mine = S.rsvps.find(x => x.race_id === r.id && x.user_id === S.me.user_id)?.status;
+  const when = [r.race_date ? fmt(r.race_date, {weekday:"short", day:"numeric", month:"short"}) : "", (r.start_time || "").slice(0, 5)].filter(Boolean).join(" ");
+  const facts = [r.name ? r.distance : "", when, r.fee ? "wpisowe " + r.fee : ""].filter(Boolean).map(esc).join(" · ");
+  const who = STATUSES.map(([k, label]) => {
+    const people = S.rsvps.filter(x => x.race_id === r.id && x.status === k).map(x => S.users[x.user_id]).filter(Boolean);
+    return people.length ? `<div><b>${label} (${people.length})</b>${people.map(u => `<span>${avatar(u)}${esc(u.name)}</span>`).join("")}</div>` : "";
+  }).join("");
+  return `<section class="race"><h3>${esc(r.name || r.distance || "Bieg")}</h3>
+    <p class="facts">${facts} <span class="badge s-${r.spots}">${SPOTS[r.spots]}</span>${isUrl(r.url) ? ` <a href="${esc(r.url)}" target="_blank" rel="noopener">Zapisy</a>` : ""}</p>
+    <div class="rsvp" role="group" aria-label="Twój status: ${esc(r.name || r.distance)}">${STATUSES.map(([k, l]) =>
+      `<button data-rsvp="${r.id}" data-status="${k}" aria-pressed="${mine === k}" style="${mine === k ? `background:var(--${k});border-color:var(--${k})` : ""}">${l}</button>`).join("")}</div>
+    <div class="who">${who}</div></section>`;
 }
 
 function card(e) {
-  const d = new Date(e.event_date + "T00:00");
-  const mine = S.rsvps.find(r => r.event_id === e.id && r.user_id === S.me.user_id)?.status;
+  const races = S.races.filter(r => r.event_id === e.id).sort((a, b) =>
+    (a.race_date || e.event_date).localeCompare(b.race_date || e.event_date) || (a.start_time || "").localeCompare(b.start_time || ""));
+  const multi = e.end_date && e.end_date !== e.event_date;
+  const d1 = new Date(e.event_date + "T00:00"), d2 = multi ? new Date(e.end_date + "T00:00") : d1;
+  const mon = fmt(e.event_date, {month:"short"}) + (d2.getMonth() !== d1.getMonth() ? "–" + fmt(e.end_date, {month:"short"}) : "") + " " + d2.getFullYear();
   const canEdit = e.created_by === S.me.user_id || S.me.is_admin;
-  const who = STATUSES.map(([k, label]) => {
-    const people = S.rsvps.filter(r => r.event_id === e.id && r.status === k).map(r => S.users[r.user_id]).filter(Boolean);
-    return people.length ? `<div><b>${label} (${people.length})</b>${people.map(u => `<span>${avatar(u)}${esc(u.name)}</span>`).join("")}</div>` : "";
-  }).join("");
-  const facts = [e.distance, e.fee ? "wpisowe " + e.fee : ""].filter(Boolean).map(esc).join(" · ");
   return `<article class="event">
-    <div class="date"><div class="day">${d.getDate()}</div><div class="mon">${d.toLocaleDateString("pl-PL",{month:"short"})} ${d.getFullYear()}</div></div>
+    <div class="date"><div class="day${multi ? " multi" : ""}">${d1.getDate()}${multi ? "–" + d2.getDate() : ""}</div><div class="mon">${mon}</div></div>
     <div class="body"><h2>${esc(e.name)}</h2>
-      <p class="facts">${facts} <span class="badge s-${e.spots}">${SPOTS[e.spots]}</span></p>
+      ${e.location ? `<p class="facts">${esc(e.location)}</p>` : ""}
       ${e.description ? `<p class="desc">${esc(e.description)}</p>` : ""}
-      ${/^https?:\/\//.test(e.url || "") ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">Strona biegu</a>` : ""}
-      <div class="rsvp" role="group" aria-label="Twój status">${STATUSES.map(([k, l]) =>
-        `<button data-rsvp="${e.id}" data-status="${k}" aria-pressed="${mine === k}" style="${mine === k ? `background:var(--${k});border-color:var(--${k})` : ""}">${l}</button>`).join("")}</div>
-      <div class="who">${who}</div>
+      ${isUrl(e.url) ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">Strona wydarzenia</a>` : ""}
+      ${races.map(raceHtml).join("")}
       ${canEdit ? `<div class="owner"><button data-edit="${e.id}">Edytuj</button><button data-del="${e.id}">Usuń</button></div>` : ""}
     </div></article>`;
 }
 
+function raceRow(r = {}) {
+  const i = (k, label, type = "text", ph = "") => `<div><label>${label}</label><input data-k="${k}" type="${type}" placeholder="${ph}" value="${esc(r[k])}"></div>`;
+  return `<fieldset class="rf" data-id="${esc(r.id)}"><div class="g">
+    ${i("name", "Nazwa biegu", "text", "np. Złoty Maraton")}${i("distance", "Dystans", "text", "np. 45 km")}
+    ${i("race_date", "Dzień", "date")}${i("start_time", "Godzina startu", "time")}${i("fee", "Wpisowe", "text", "np. 150 zł")}
+    <div><label>Miejsca</label><select data-k="spots">${Object.entries(SPOTS).map(([k, v]) =>
+      `<option value="${k}" ${(r.spots || "unknown") === k ? "selected" : ""}>${v}</option>`).join("")}</select></div></div>
+    ${i("url", "Link do zapisów", "url", "https://")}
+    <button type="button" data-rm="1" style="margin-top:8px">Usuń ten dystans</button></fieldset>`;
+}
+
 function openForm(e = {}) {
   const dlg = $("#dlg");
-  dlg.innerHTML = `<form method="dialog" id="f"><h2>${e.id ? "Edytuj bieg" : "Dodaj bieg"}</h2>
-    <label>Nazwa</label><input name="name" required value="${esc(e.name)}">
-    <label>Data</label><input name="event_date" type="date" required value="${esc(e.event_date)}">
-    <label>Dystans</label><input name="distance" placeholder="np. 21,1 km" value="${esc(e.distance)}">
-    <label>Wpisowe</label><input name="fee" placeholder="np. 90 zł" value="${esc(e.fee)}">
-    <label>Miejsca</label><select name="spots">${Object.entries(SPOTS).map(([k, v]) =>
-      `<option value="${k}" ${(e.spots || "unknown") === k ? "selected" : ""}>${v}</option>`).join("")}</select>
-    <label>Link do zapisów</label><input name="url" type="url" placeholder="https://" value="${esc(e.url)}">
-    <label>Opis</label><textarea name="description" rows="4">${esc(e.description)}</textarea>
+  const races = e.id ? S.races.filter(r => r.event_id === e.id).map(r => ({...r, start_time: (r.start_time || "").slice(0, 5)})) : [{}];
+  const f = (n, label, type = "text", ph = "", req = "") => `<label>${label}</label><input name="${n}" type="${type}" placeholder="${ph}" ${req} value="${esc(e[n])}">`;
+  dlg.innerHTML = `<form method="dialog" id="f"><h2>${e.id ? "Edytuj wydarzenie" : "Dodaj wydarzenie"}</h2>
+    ${f("name", "Nazwa", "text", "", "required")}${f("event_date", "Pierwszy dzień", "date", "", "required")}${f("end_date", "Ostatni dzień (jeśli kilka dni)", "date")}
+    ${f("location", "Miejscowość", "text", "np. Lądek-Zdrój")}${f("url", "Strona wydarzenia", "url", "https://")}
+    <label>Opis</label><textarea name="description" rows="3">${esc(e.description)}</textarea>
+    <h2 style="font-size:1.4rem;margin:18px 0 0">Dystanse</h2>
+    <div id="races">${races.map(raceRow).join("")}</div>
+    <button type="button" id="addRace">Dodaj dystans</button><p class="err" id="ferr"></p>
     <div class="row"><button type="button" id="cancel">Anuluj</button><button class="primary" type="submit">Zapisz</button></div></form>`;
   dlg.showModal();
   $("#cancel").onclick = () => dlg.close();
   $("#f").onsubmit = async ev => {
     ev.preventDefault();
-    const v = Object.fromEntries(new FormData(ev.target));
-    const { error } = e.id ? await sb.from("events").update(v).eq("id", e.id) : await sb.from("events").insert(v);
-    dlg.close(); S.error = error ? "Nie udało się zapisać biegu: " + error.message : ""; load();
+    const fd = Object.fromEntries(new FormData(ev.target));
+    Object.keys(fd).forEach(k => { if (fd[k] === "") fd[k] = null; });
+    const rows = [...ev.target.querySelectorAll(".rf")].map(el => {
+      const data = {}; el.querySelectorAll("[data-k]").forEach(i => data[i.dataset.k] = i.value || null);
+      return { id: el.dataset.id, data };
+    }).filter(r => r.data.name || r.data.distance);
+    if (!rows.length) { $("#ferr").textContent = "Dodaj przynajmniej jeden dystans (nazwa albo dystans)."; return; }
+    let id = e.id, error;
+    if (id) ({ error } = await sb.from("events").update(fd).eq("id", id));
+    else { const r = await sb.from("events").insert(fd).select("id").single(); error = r.error; id = r.data?.id; }
+    if (!error) {
+      const keep = rows.map(r => r.id).filter(Boolean);
+      const del = S.races.filter(r => r.event_id === id && !keep.includes(r.id)).map(r => r.id);
+      if (del.length) ({ error } = await sb.from("event_races").delete().in("id", del));
+      for (const r of rows) {
+        if (error) break;
+        ({ error } = r.id ? await sb.from("event_races").update(r.data).eq("id", r.id) : await sb.from("event_races").insert({ ...r.data, event_id: id }));
+      }
+    }
+    dlg.close(); S.error = error ? "Nie udało się zapisać: " + error.message : ""; load();
   };
 }
 
@@ -167,14 +211,16 @@ document.addEventListener("click", async ev => {
   if (t.id === "login") sb.auth.signInWithOAuth({ provider: "facebook", options: { redirectTo: location.origin + location.pathname } });
   else if (t.id === "logout") { await sb.auth.signOut(); S.me = null; }
   else if (t.id === "add") openForm();
+  else if (t.id === "addRace") $("#races").insertAdjacentHTML("beforeend", raceRow());
+  else if (t.dataset.rm) t.closest(".rf").remove();
   else if (t.dataset.edit) openForm(S.events.find(e => e.id === t.dataset.edit));
-  else if (t.dataset.del) { if (confirm("Usunąć ten bieg?")) { await sb.from("events").delete().eq("id", t.dataset.del); load(); } }
+  else if (t.dataset.del) { if (confirm("Usunąć to wydarzenie?")) { await sb.from("events").delete().eq("id", t.dataset.del); load(); } }
   else if (t.dataset.approve) { await sb.from("allowed_users").update({ approved: true }).eq("user_id", t.dataset.approve); load(); }
   else if (t.dataset.rsvp) {
-    const cur = S.rsvps.find(r => r.event_id === t.dataset.rsvp && r.user_id === S.me.user_id);
+    const cur = S.rsvps.find(r => r.race_id === t.dataset.rsvp && r.user_id === S.me.user_id);
     const { error } = cur?.status === t.dataset.status
-      ? await sb.from("rsvps").delete().eq("event_id", t.dataset.rsvp).eq("user_id", S.me.user_id)
-      : await sb.from("rsvps").upsert({ event_id: t.dataset.rsvp, user_id: S.me.user_id, status: t.dataset.status });
+      ? await sb.from("rsvps").delete().eq("race_id", t.dataset.rsvp).eq("user_id", S.me.user_id)
+      : await sb.from("rsvps").upsert({ race_id: t.dataset.rsvp, user_id: S.me.user_id, status: t.dataset.status });
     S.error = error ? "Nie udało się zapisać statusu: " + error.message : ""; load();
   }
 });
