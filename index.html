@@ -114,13 +114,10 @@ function render() {
     return;
   }
   const today = new Date().toISOString().slice(0, 10);
+  document.title = (S.pending.length ? `(${S.pending.length}) ` : "") + "Kalendarz biegowy";
   const list = S.events.filter(e => S.past || (e.end_date || e.event_date) >= today);
   app.innerHTML = `
     <header><h1>Kalendarz biegowy</h1>
-      <div class="me">${avatar(S.me)}<span>${esc(S.me.name)}</span><button id="logout">Wyloguj</button></div></header>
-    ${S.pending.length ? `<div class="panel"><b>Do zatwierdzenia</b>${S.pending.map(u =>
-      `<p style="display:flex;align-items:center;gap:8px;margin:8px 0">${avatar(u)}<span style="flex:1">${esc(u.name || "Bez nazwy")}</span>
-      <button class="primary" data-approve="${u.user_id}">Zatwierdź</button></p>`).join("")}</div>` : ""}
     <div class="bar"><span><button class="primary" id="add">Dodaj wydarzenie</button> ${S.me.is_admin ? `<button id="imp">Import JSON</button>` : ""}</span>
       <label><input type="checkbox" id="past" ${S.past ? "checked" : ""}> Pokaż minione</label></div>
     ${S.error ? `<p class="err">${esc(S.error)}</p>` : ""}
@@ -317,6 +314,7 @@ document.addEventListener("click", async ev => {
 }
   else if (t.id === "logout") { await sb.auth.signOut(); S.me = null; }
   else if (t.id === "add") openForm();
+  else if (t.id === "pend") openPending();
   else if (t.id === "addRace") $("#races").insertAdjacentHTML("beforeend", raceRow());
   else if (t.dataset.rm) t.closest(".rf").remove();
   else if (t.dataset.addtier) t.closest(".rf").querySelector(".tiers").insertAdjacentHTML("beforeend", tierRow());
@@ -324,7 +322,7 @@ document.addEventListener("click", async ev => {
   else if (t.id === "imp") openImport();
   else if (t.dataset.edit) openForm(S.events.find(e => e.id === t.dataset.edit));
   else if (t.dataset.del) { if (confirm("Usunąć to wydarzenie?")) { await sb.from("events").delete().eq("id", t.dataset.del); load(); } }
-  else if (t.dataset.approve) { await sb.from("allowed_users").update({ approved: true }).eq("user_id", t.dataset.approve); load(); }
+  else if (t.dataset.approve) { await sb.from("allowed_users").update({ approved: true }).eq("user_id", t.dataset.approve); $("#dlg").close(); await load(); if (S.pending.length) openPending(); }
   else if (t.dataset.rsvp) {
     const cur = S.rsvps.find(r => r.race_id === t.dataset.rsvp && r.user_id === S.me.user_id);
     const { error } = cur?.status === t.dataset.status
@@ -335,6 +333,21 @@ document.addEventListener("click", async ev => {
 });
 document.addEventListener("change", ev => { if (ev.target.id === "past") { S.past = ev.target.checked; render(); }
   else if (ev.target.dataset.k === "type") ev.target.closest(".rf").querySelector(".elev").hidden = !TRAILY.includes(ev.target.value); });
+function openPending() {
+  const dlg = $("#dlg");
+  dlg.innerHTML = `<h2>Do zatwierdzenia</h2>${S.pending.map(u =>
+    `<p style="display:flex;align-items:center;gap:8px;margin:8px 0">${avatar(u)}<span style="flex:1">${esc(u.name || "Bez nazwy")}${S.emails?.[u.user_id] ? ` <small>${esc(S.emails[u.user_id])}</small>` : ""}</span><button class="primary" data-approve="${u.user_id}">Zatwierdź</button></p>`).join("") || "<p>Nikogo nie ma w kolejce.</p>"}
+    <div class="row"><button type="button" id="pclose">Zamknij</button></div>`;
+  dlg.showModal();
+  $("#pclose").onclick = () => dlg.close();
+}
+async function pollPending() {
+  if (!S.me?.is_admin || document.hidden) return;
+  const { data } = await sb.from("allowed_users").select("user_id").eq("approved", false);
+  if ((data || []).length !== S.pending.length) load();
+}
+setInterval(pollPending, 60000);
+document.addEventListener("visibilitychange", pollPending);
 </script>
 </body>
 </html>
