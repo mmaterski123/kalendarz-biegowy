@@ -65,7 +65,14 @@ const SUPABASE_URL = "https://tedpejlgoihadwodhkip.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_XOYjaSYvk_S1T8lotpzyIA_3icurGUM";
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-const STATUSES = [["signed","Zapisałem/am się"],["keen","Chętnie pobiegnę"],["maybe","Prawdopodobnie będę"],["unlikely","Raczej nie"],["out","Odpadam"]];
+const STATUSES = [
+  ["signed", "Zapisany/a"],
+  ["keen", "Chętnie"],
+  ["likely", "Prawdopodobnie"],
+  ["maybe", "Może"],
+  ["unlikely", "Raczej nie"],
+  ["out", "Odpadam"]
+];
 const SPOTS = {open:"Są miejsca",few:"Ostatnie miejsca",full:"Brak miejsc",unknown:"Miejsca: brak info"};
 const S = {races:[],session:null,me:null,events:[],rsvps:[],users:{},pending:[],past:false,error:""};
 const $ = s => document.querySelector(s);
