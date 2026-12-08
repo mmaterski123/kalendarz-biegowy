@@ -96,6 +96,7 @@ async function load() {
     S.events = ev.data || []; S.rsvps = rs.data || []; S.races = rc.data || [];
     S.users = Object.fromEntries((us.data || []).filter(u => u.approved).map(u => [u.user_id, u]));
     S.pending = me.is_admin ? (us.data || []).filter(u => !u.approved) : [];
+    if (me.is_admin) { const em = await sb.from("user_emails").select("*"); S.emails = Object.fromEntries((em.data || []).map(x => [x.user_id, x.email])); }
   }
   render();
 }
@@ -118,6 +119,8 @@ function render() {
   const list = S.events.filter(e => S.past || (e.end_date || e.event_date) >= today);
   app.innerHTML = `
     <header><h1>Kalendarz biegowy</h1>
+    ${S.pending.length ? `<button class="primary" id="pend">Do zatwierdzenia: ${S.pending.length}</button>` : ""}
+    <div class="me">${avatar(S.me)}<span>${esc(S.me.name)}</span><button id="logout">Wyloguj</button></div></header>
     <div class="bar"><span><button class="primary" id="add">Dodaj wydarzenie</button> ${S.me.is_admin ? `<button id="imp">Import JSON</button>` : ""}</span>
       <label><input type="checkbox" id="past" ${S.past ? "checked" : ""}> Pokaż minione</label></div>
     ${S.error ? `<p class="err">${esc(S.error)}</p>` : ""}
