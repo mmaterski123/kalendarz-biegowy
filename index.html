@@ -97,7 +97,7 @@ function render() {
   const app = $("#app");
   if (!S.session) {
     app.innerHTML = `<div class="center"><h1>Kalendarz biegowy</h1><p>Biegi, na które wybierają się znajomi.</p>
-      <button class="primary" id="login">Zaloguj przez Facebooka</button></div>`;
+      <button class="primary" id="login">Zaloguj przez Google</button></div>`;
     return;
   }
   if (!S.me?.approved) {
@@ -292,7 +292,22 @@ function openForm(e = {}) {
 
 document.addEventListener("click", async ev => {
   const t = ev.target.closest("button"); if (!t) return;
-  if (t.id === "login") sb.auth.signInWithOAuth({ provider: "facebook", options: { redirectTo: location.origin + location.pathname } });
+  if (t.id === "login") {
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: location.origin + location.pathname,
+      queryParams: {
+        access_type: "online",
+        prompt: "select_account"
+      }
+    }
+  });
+  if (error) {
+    S.error = "Błąd logowania: " + error.message;
+    render();
+  }
+}
   else if (t.id === "logout") { await sb.auth.signOut(); S.me = null; }
   else if (t.id === "add") openForm();
   else if (t.id === "addRace") $("#races").insertAdjacentHTML("beforeend", raceRow());
