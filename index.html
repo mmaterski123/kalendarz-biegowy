@@ -82,6 +82,7 @@ a{color:var(--green)}.sf,.facts,.who{color:#495c66}.race>summary::before,details
 .eh{padding:5px 12px}.date{padding:7px 4px}.ec{padding:5px 0}.event-location .chip{margin-left:0}.event-tools{display:grid;grid-template-columns:1fr auto;align-items:start;gap:8px}.event-tools>a{grid-column:2;grid-row:1;display:inline-flex;align-items:center;gap:4px;font-size:.9rem}.event-tools details{grid-column:1/-1;grid-row:1;margin:0}.event-tools details>summary{width:max-content;list-style:none;display:flex;align-items:center;gap:8px}.event-tools summary::-webkit-details-marker{display:none}.event-tools summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(-45deg)}.event-tools details[open]>summary::before{transform:rotate(45deg)}.event-tools svg{width:14px;height:14px}.admin-user,.import-item{border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}.admin-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.admin-grid>div{border:1px solid var(--line);padding:8px;border-radius:6px}.admin-user select{margin-top:5px}.import-item pre{white-space:pre-wrap;font-size:.8rem}.admin-user small{display:block;color:var(--mute)}@media(max-width:480px){.eh{padding:5px 8px}}
 .import-diff{width:100%;border-collapse:collapse;font-size:.85rem;table-layout:fixed}.import-diff td,.import-diff th{padding:5px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}.import-diff input{width:auto}.import-diff th:first-child{width:28px}.import-diff th:nth-child(2){width:23%}.import-diff .critical{background:#fff4df}.import-preview h3{margin:12px 0 4px;font-size:1rem}#dlg:has(#jtxt){width:min(850px,96vw)}
 .date-estimate{color:#855b12;background:#fff4df;border:1px solid #d6b77a;border-radius:4px;padding:0 5px;font-size:.78rem;font-weight:600}.date-confirm-field{display:flex;align-items:center;gap:8px}.date-confirm-field input{width:auto;margin:0}
+.collision{color:#855b12;background:#fff4df;border:1px solid #d6b77a;border-radius:4px;padding:2px 6px;font-size:.8rem}.collision-note{color:#855b12;font-size:.9rem;margin:6px 0}.trash-row{border-top:1px solid var(--line);padding:12px 0}.trash-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.trash-purge{color:#a63d40;border-color:#a63d40}
 </style>
 </head>
 <body>
@@ -181,6 +182,19 @@ const fmt = (d, o) => new Date(d + "T00:00").toLocaleDateString("pl-PL", o);
 const isUrl = u => /^https?:\/\//.test(u || "");
 
 function usersIcon() { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>'; }
+const COLLISION_STATUSES = new Set(["signed","keen","likely"]);
+function eventOverlap(a,b){return a.event_date <= (b.end_date||b.event_date) && b.event_date <= (a.end_date||a.event_date);}
+function raceWindow(r,e){return [r.race_date||e.event_date,r.race_date||e.end_date||e.event_date];}
+function personalCollisions(r){
+ const e=S.events.find(x=>x.id===r.event_id);if(!e)return [];
+ const [a,b]=raceWindow(r,e);
+ return S.rsvps.filter(x=>x.user_id===S.me.user_id&&x.race_id!==r.id&&COLLISION_STATUSES.has(x.status)).flatMap(x=>{
+ const other=S.races.find(y=>y.id===x.race_id),ev=other&&S.events.find(y=>y.id===other.event_id);
+ if(!ev)return [];const [c,d]=raceWindow(other,ev);
+ return a<=d&&c<=b?[{event:ev,race:other,status:x.status,tentative:e.date_confirmed===false||ev.date_confirmed===false}]:[];
+ });
+}
+function collisionLabel(x){return x.event.name+" – "+(x.race.name||x.race.distance||"Bieg")+" ("+STATUSES.find(([k])=>k===x.status)?.[1]+")"+(x.tentative?" [termin szacunkowy]":"");}
 function raceHtml(r) {
   const mine = S.rsvps.find(x => x.race_id === r.id && x.user_id === S.me.user_id)?.status;
   const when = [r.race_date ? fmt(r.race_date, {weekday:"short", day:"numeric", month:"short"}) : "", (r.start_time || "").slice(0, 5)].filter(Boolean).join(" ");
@@ -192,11 +206,13 @@ function raceHtml(r) {
     return people.length ? `<div><b>${label} (${people.length})</b>${people.map(u => `<span>${avatar(u)}${esc(u.name)}</span>`).join("")}</div>` : "";
   }).join("");
   const myLabel = STATUSES.find(([k]) => k === mine)?.[1];
+  const conflicts=COLLISION_STATUSES.has(mine)?personalCollisions(r):[];
   return `<details class="race" data-id="${r.id}" ${S.open.has(r.id) ? "open" : ""}>
     <summary><div class="race-main"><h3>${esc(r.name || r.distance || "Bieg")}${!r.name || !r.distance ? typeIcon(r.type) : ""}</h3><span class="sf">${facts}</span></div><div class="race-meta">
       <span class="badge s-${r.spots}">${SPOTS[r.spots]}</span>${going ? `<span class="sf participant-count" title="Zapisani, chętni i prawdopodobni">${going} ${usersIcon()}</span>` : ""}
       ${mine ? `<span class="chip" style="background:var(--${mine})">${esc(myLabel)}</span>` : ""}</div></summary>
     <div class="race-body">
+      ${conflicts.length?`<p class="collision-note">⚠ Możliwa kolizja terminów: ${esc(conflicts.map(collisionLabel).join("; "))}</p>`:""}
       ${r.notes ? `<p class="desc">${esc(r.notes)}</p>` : ""}
       ${isUrl(r.url) ? `<p><a href="${esc(r.url)}" target="_blank" rel="noopener">Zapisy</a></p>` : ""}
       <div class="rsvp" role="group" aria-label="Twój status: ${esc(r.name || r.distance)}">${STATUSES.map(([k, l]) =>
@@ -207,6 +223,7 @@ function raceHtml(r) {
 function card(e) {
   const races = S.races.filter(r => r.event_id === e.id).sort((a, b) =>
     (a.race_date || e.event_date).localeCompare(b.race_date || e.event_date) || (a.start_time || "").localeCompare(b.start_time || ""));
+  const overlaps=S.events.filter(x=>x.id!==e.id&&eventOverlap(e,x));
   const multi = e.end_date && e.end_date !== e.event_date;
   const d1 = new Date(e.event_date + "T00:00"), d2 = multi ? new Date(e.end_date + "T00:00") : d1;
   const mon = fmt(e.event_date, {month:"short"}) + (d2.getMonth() !== d1.getMonth() ? "–" + fmt(e.end_date, {month:"short"}) : "") + " " + d2.getFullYear();
@@ -218,13 +235,14 @@ function card(e) {
   return `<details class="event" data-id="${e.id}" ${S.openEv.has(e.id) ? "open" : ""}>
     <summary>
       <div class="date" data-month="${d1.getMonth()+1}"><div class="day${multi ? " multi" : ""}">${e.date_confirmed===false?"~":""}${d1.getDate()}${multi ? "–" + d2.getDate() : ""}</div><div class="mon">${mon}</div></div>
-      <div class="eh"><h2>${esc(e.name)}</h2><div class="sf event-location">${e.location ? `<span>${esc(e.location)}</span>` : ""}${e.date_confirmed===false?'<span class="date-estimate">Termin szacunkowy</span>':""}${chip}</div></div>
+      <div class="eh"><h2>${esc(e.name)}</h2><div class="sf event-location">${e.location ? `<span>${esc(e.location)}</span>` : ""}${e.date_confirmed===false?'<span class="date-estimate">Termin szacunkowy</span>':""}${chip}${overlaps.length?`<span class="collision" title="${esc(overlaps.map(x=>x.name).join("; "))}">⚠ ${overlaps.length} ${overlaps.length===1?"inne wydarzenie":overlaps.length%10>=2&&overlaps.length%10<=4&&!(overlaps.length%100>=12&&overlaps.length%100<=14)?"inne wydarzenia":"innych wydarzeń"}</span>`:""}</div></div>
       <div class="ec"><div class="event-types">${[...new Set(races.map(r=>r.type))].map(typeIcon).join("")}</div>${n ? `<span class="sf participant-count" title="Zapisani, chętni i prawdopodobni (łącznie, bez powtórzeń)">${n} ${usersIcon()}</span>` : ""}</div>
     </summary>
     <div class="body">
       <div class="event-tools">${e.description ? `<details class="more"><summary>Opis</summary><p class="desc">${esc(e.description)}</p></details>` : ""}${isUrl(e.url) ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">Strona wydarzenia <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6"/></svg></a>` : ""}</div>
+      ${overlaps.length?`<p class="collision-note">W tym terminie również: ${esc(overlaps.map(x=>x.name+(x.date_confirmed===false?" (termin szacunkowy)":"")).join("; "))}</p>`:""}
       ${races.map(raceHtml).join("")}
-      ${canEdit ? `<div class="owner"><button data-edit="${e.id}">Edytuj</button><button data-del="${e.id}">Usuń</button></div>` : ""}
+      ${canEdit ? `<div class="owner"><button data-edit="${e.id}">Edytuj</button><button data-del="${e.id}">Do kosza</button></div>` : ""}
     </div></details>`;
 }
 
@@ -427,6 +445,7 @@ document.addEventListener("click", async ev => {
   else if (t.id === "logout") { t.disabled=true; checkResult(await sb.auth.signOut()); S.me = null; }
   else if (t.id === "add") openForm();
   else if (t.id === "pend") await openPending();
+  else if (t.id === "trash") await openTrash();
   else if (t.id === "merge") openMerge();
   else if (t.id === "addRace") { $("#races").insertAdjacentHTML("beforeend", raceRow()); syncDays($("#f")); }
   else if (t.dataset.rm) t.closest(".rf").remove();
@@ -434,11 +453,16 @@ document.addEventListener("click", async ev => {
   else if (t.dataset.rmtier) t.closest(".tier").remove();
   else if (t.id === "imp") openImport();
   else if (t.dataset.edit) openForm(S.events.find(e => e.id === t.dataset.edit));
-  else if (t.dataset.del) { if (confirm("Usunąć to wydarzenie?")) { t.disabled=true; checkResult(await sb.from("events").delete().eq("id", t.dataset.del)); await load(); } }
+  else if (t.dataset.del) { const e=S.events.find(x=>x.id===t.dataset.del);if(!e)return; if (confirm("Przenieść do kosza: "+e.name+"? Dystanse i deklaracje zostaną zachowane.")) { t.disabled=true; checkResult(await sb.rpc("soft_delete_event",{p_event_id:e.id})); await load(); } }
   else if (t.dataset.approve) { t.disabled=true; checkResult(await sb.from("allowed_users").update({ approved: true }).eq("user_id", t.dataset.approve)); $("#dlg").close(); await load(); if (S.pending.length) openPending(); }
   else if (t.dataset.rsvp) {
-    t.closest(".rsvp").querySelectorAll("button").forEach(b=>b.disabled=true);
     const cur = S.rsvps.find(r => r.race_id === t.dataset.rsvp && r.user_id === S.me.user_id);
+    const race=S.races.find(r=>r.id===t.dataset.rsvp);
+    if(race&&cur?.status!==t.dataset.status&&COLLISION_STATUSES.has(t.dataset.status)){
+      const conflicts=personalCollisions(race);
+      if(conflicts.length&&!confirm("Możliwa kolizja terminów:\n"+conflicts.map(collisionLabel).join("\n")+"\n\nZapisać mimo to?"))return;
+    }
+    t.closest(".rsvp").querySelectorAll("button").forEach(b=>b.disabled=true);
     const { error } = cur?.status === t.dataset.status
       ? await sb.from("rsvps").delete().eq("race_id", t.dataset.rsvp).eq("user_id", S.me.user_id)
       : await sb.from("rsvps").upsert({ race_id: t.dataset.rsvp, user_id: S.me.user_id, status: t.dataset.status });
@@ -448,11 +472,26 @@ document.addEventListener("click", async ev => {
 });
 document.addEventListener("change", ev => { if (ev.target.id === "past") { S.past = ev.target.checked; render(); }
   else if (ev.target.dataset.k === "type") ev.target.closest(".rf").querySelector(".elev").hidden = !TRAILY.includes(ev.target.value); });
+async function openTrash(){
+ const dlg=$("#dlg");dlg.innerHTML='<h2>Kosz</h2><p>Ładowanie…</p>';if(!dlg.open)dlg.showModal();
+ const result=await sb.rpc("admin_trash");checkResult(result);if(!dlg.open)return;
+ const rows=result.data||[];
+ dlg.innerHTML='<h2>Kosz ('+rows.length+')</h2><p>Wydarzenia w koszu nie są widoczne w kalendarzu.</p>'+ (rows.length?rows.map(e=>'<div class="trash-row"><b>'+esc(e.name)+'</b><div class="sf">'+esc(eventLabel(e))+' · Dystanse: '+e.race_count+' · Deklaracje: '+e.rsvp_count+'</div><div class="sf">Usunięto: '+esc(new Date(e.deleted_at).toLocaleString("pl-PL"))+' · '+esc(S.users[e.deleted_by]?.name||e.deleted_by||"—")+'</div><div class="trash-actions"><button data-restore="'+e.id+'">Przywróć</button><button class="trash-purge" data-purge="'+e.id+'">Usuń trwale</button></div></div>').join(""):'<p>Kosz jest pusty.</p>')+'<p class="err" id="trash-error"></p><button id="trash-back">Administracja</button> <button id="trash-close">Zamknij</button>';
+ $("#trash-back").onclick=()=>openPending().catch(e=>{$("#dlg").textContent=e.message;});$("#trash-close").onclick=()=>dlg.close();
+ dlg.querySelectorAll("[data-restore],[data-purge]").forEach(t=>t.onclick=async()=>{
+ const purge=!!t.dataset.purge,id=t.dataset.purge||t.dataset.restore,e=rows.find(x=>x.id===id);
+ if(!confirm((purge?"TRWALE usunąć wydarzenie wraz z dystansami i deklaracjami: ":"Przywrócić wydarzenie: ")+e.name+"?"))return;
+ dlg.dataset.busy="1";dlg.querySelectorAll("button").forEach(b=>b.disabled=true);
+ try{checkResult(await sb.rpc(purge?"admin_purge_event":"admin_restore_event",{p_event_id:id}));await load();await openTrash();}
+ catch(err){const p=$("#trash-error");if(p)p.textContent=err.message;else dlg.append(document.createTextNode(err.message));}
+ finally{delete dlg.dataset.busy;dlg.querySelectorAll("button").forEach(b=>b.disabled=false);}
+ });
+}
 async function openPending(){
  const dlg=$("#dlg"); dlg.innerHTML='<h2>Administracja</h2><p>Ładowanie…</p><button id="pclose">Zamknij</button>';if(!dlg.open)dlg.showModal();$("#pclose").onclick=()=>dlg.close();
- const [u,q]=await Promise.all([sb.rpc("admin_users"),sb.rpc("admin_stats")]);checkResult(u);checkResult(q);if(!dlg.open)return;
+ const [u,q,tr]=await Promise.all([sb.rpc("admin_users"),sb.rpc("admin_stats"),sb.rpc("admin_trash")]);checkResult(u);checkResult(q);checkResult(tr);if(!dlg.open)return;
  const stats=q.data, users=u.data||[], dt=v=>v?new Date(v).toLocaleString("pl-PL"):"—";
- dlg.innerHTML='<h2>Administracja</h2><div class="admin-grid">'+[["Użytkownicy",stats.users],["Zatwierdzeni",stats.approved],["Oczekujący",stats.pending],["Zablokowani",stats.blocked],["Aktywni 24 h",stats.active_24h],["Aktywni 7 dni",stats.active_7d],["Aktywni 30 dni",stats.active_30d],["Wydarzenia / dystanse",stats.events+" / "+stats.races]].map(([k,v])=>'<div>'+esc(k)+'<br><b>'+esc(v)+'</b></div>').join("")+'</div><p>'+STATUSES.map(([k,l])=>esc(l)+": "+(stats.statuses[k]||0)).join(" · ")+'</p><label>Filtr</label><select id="uf"><option value="">Wszyscy</option><option value="approved">Zatwierdzeni</option><option value="pending">Oczekujący</option><option value="blocked">Zablokowani</option></select><div id="ul"></div><p id="ue" class="err"></p><button id="pclose">Zamknij</button>';
+ dlg.innerHTML='<h2>Administracja</h2><p><button id="trash">Kosz ('+(tr.data||[]).length+')</button></p><div class="admin-grid">'+[["Użytkownicy",stats.users],["Zatwierdzeni",stats.approved],["Oczekujący",stats.pending],["Zablokowani",stats.blocked],["Aktywni 24 h",stats.active_24h],["Aktywni 7 dni",stats.active_7d],["Aktywni 30 dni",stats.active_30d],["Wydarzenia / dystanse",stats.events+" / "+stats.races]].map(([k,v])=>'<div>'+esc(k)+'<br><b>'+esc(v)+'</b></div>').join("")+'</div><p>'+STATUSES.map(([k,l])=>esc(l)+": "+(stats.statuses[k]||0)).join(" · ")+'</p><label>Filtr</label><select id="uf"><option value="">Wszyscy</option><option value="approved">Zatwierdzeni</option><option value="pending">Oczekujący</option><option value="blocked">Zablokowani</option></select><div id="ul"></div><p id="ue" class="err"></p><button id="pclose">Zamknij</button>';
  function draw(){ $("#ul").innerHTML=users.filter(x=>!$("#uf").value||$("#uf").value===(x.blocked?"blocked":x.approved?"approved":"pending")).map(x=>{const state=x.blocked?"blocked":x.approved?"approved":"pending";return '<div class="admin-user">'+avatar(x)+' <b>'+esc(x.name||"Bez nazwy")+'</b><small>'+esc(x.email)+'</small><small>Rejestracja: '+dt(x.created_at)+' · Logowanie: '+dt(x.last_sign_in_at)+'</small><small>Aktywność: '+dt(x.last_seen_at)+' · Deklaracja: '+dt(x.last_rsvp_at)+'</small><small>Deklaracje: '+x.rsvp_count+' · Zapisani: '+x.signed_count+' · Wydarzenia: '+x.event_count+'</small>'+(x.is_admin?'Administrator':'<select data-user="'+x.user_id+'">'+[["pending","Oczekujący"],["approved","Zatwierdzony"],["blocked","Zablokowany"]].map(([k,l])=>'<option value="'+k+'" '+(state===k?'selected':'')+'>'+l+'</option>').join("")+'</select>')+'</div>';}).join("");}
  $("#uf").onchange=draw;draw();$("#pclose").onclick=()=>dlg.close();
  $("#ul").onchange=async e=>{const t=e.target;if(!t.dataset.user)return;if(!confirm("Zmienić status użytkownika?")){draw();return;}t.disabled=true;try{checkResult(await sb.rpc("admin_set_user_status",{p_user_id:t.dataset.user,p_status:t.value}));await load();await openPending();}catch(err){$("#ue").textContent=err.message;draw();}};
