@@ -66,6 +66,7 @@ dialog input,dialog select,dialog textarea{width:100%;font:inherit;padding:6px 8
 .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 .err{color:var(--out)}
 @media(max-width:480px){details.event>summary{grid-template-columns:60px 1fr auto auto}.day{font-size:1.9rem}.day.multi{font-size:1.45rem}.who b{min-width:100%}}
+a{color:var(--green)}.sf,.facts,.who{color:#495c66}.race>summary::before,details.event>summary::after{font-size:1.25rem}.race>summary{align-items:center}.race-type{display:inline-flex;vertical-align:middle;align-items:center;position:relative;cursor:help;flex:none}.race-type svg{display:block;width:20px;height:20px}.race-type:focus-visible{outline:2px solid currentColor}.race-type[data-show]::after{content:attr(aria-label);position:absolute;top:100%;left:0;background:#12222b;color:white;padding:4px 8px;border-radius:4px;white-space:nowrap;z-index:5;font-size:12px}.eh .sf{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.fee-warning{color:#9a580c}button:disabled{opacity:.55;cursor:wait}.race h3{display:flex;align-items:center;gap:5px}@media(max-width:480px){header{flex-wrap:wrap}.me{flex-wrap:wrap}.eh{padding:8px}.ec{max-width:95px}.chip{white-space:normal;text-align:center}.body{padding:10px}.rf .g{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -90,15 +91,22 @@ const STATUSES = [
 const SPOTS = {open:"Są miejsca",few:"Ostatnie miejsca",full:"Brak miejsc",unknown:"Miejsca: brak info"};
 const S = {open:new Set(),openEv:new Set(),counts:{},evCounts:{},races:[],session:null,me:null,events:[],rsvps:[],users:{},pending:[],past:false,error:""};
 const $ = s => document.querySelector(s);
+function localDateISO(d = new Date()) { return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-"); }
+function checkResult(r) { if(r.error) throw new Error(r.error.message); return r; }
+let loadVersion=0;
+
 const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const avatar = u => u?.avatar_url ? `<img class="av" src="${esc(u.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<img class="av" alt="">`;
 
 sb.auth.onAuthStateChange((_e, session) => { S.session = session; load(); });
 
 async function load() {
-  if (!S.session) return render();
+  const version=++loadVersion;
+  if (!S.session) { S.me=null; S.events=[]; S.races=[]; S.rsvps=[]; S.users={}; S.pending=[]; S.emails={}; return render(); }
+  try {
   const uid = S.session.user.id;
-  const { data: me } = await sb.from("allowed_users").select("*").eq("user_id", uid).maybeSingle();
+  const { data: me } = checkResult(await sb.from("allowed_users").select("*").eq("user_id", uid).maybeSingle());
+  if(version!==loadVersion)return;
   S.me = me;
   if (me) {
     const [ev, rs, rc, us, ic] = await Promise.all([
@@ -108,30 +116,33 @@ async function load() {
       sb.from("allowed_users").select("*"),
       sb.rpc("interest_counts")
     ]);
+    if(version!==loadVersion)return;
+    [ev,rs,rc,us,ic].forEach(checkResult);
     S.events = ev.data || []; S.rsvps = rs.data || []; S.races = rc.data || [];
     S.users = Object.fromEntries((us.data || []).filter(u => u.approved).map(u => [u.user_id, u]));
     S.pending = me.is_admin ? (us.data || []).filter(u => !u.approved) : [];
     S.counts = {}; S.evCounts = {};
     (ic.data || []).forEach(x => { if (x.rc) S.counts[x.rc] = x.n; else S.evCounts[x.ev] = x.n; });
-    if (me.is_admin) { const em = await sb.from("user_emails").select("*"); S.emails = Object.fromEntries((em.data || []).map(x => [x.user_id, x.email])); }
+    if (me.is_admin) { const em = checkResult(await sb.from("user_emails").select("*")); if(version!==loadVersion)return; S.emails = Object.fromEntries((em.data || []).map(x => [x.user_id, x.email])); }
   }
   render();
   maybeWelcome();
+  } catch(err) { if(version!==loadVersion)return; S.error="Błąd odczytu: "+err.message; render(); }
 }
 
 function render() {
   const app = $("#app");
   if (!S.session) {
     app.innerHTML = `<div class="center"><h1>Kalendarz biegowy</h1><p>Biegi, na które wybierają się znajomi.</p>
-      <button class="primary" id="login">Zaloguj przez Google</button></div>`;
+      ${S.error ? `<p class="err">${esc(S.error)}</p>` : ""}<button class="primary" id="login">Zaloguj przez Google</button></div>`;
     return;
   }
   if (!S.me) {
-    app.innerHTML = `<div class="center"><h1>Chwileczkę…</h1><p>Twoje konto jest jeszcze zakładane. Odśwież stronę za moment.</p><button id="logout">Wyloguj</button></div>`;
+    app.innerHTML = `<div class="center"><h1>Chwileczkę…</h1>${S.error ? `<p class="err">${esc(S.error)}</p>` : ""}<p>Twoje konto jest jeszcze zakładane. Odśwież stronę za moment.</p><button id="logout">Wyloguj</button></div>`;
     return;
   }
   const ok = S.me.approved;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateISO();
   document.title = (S.pending.length ? `(${S.pending.length}) ` : "") + "Kalendarz biegowy β";
   const list = S.events.filter(e => S.past || (e.end_date || e.event_date) >= today);
   app.innerHTML = `
@@ -153,7 +164,7 @@ function raceHtml(r) {
   const mine = S.rsvps.find(x => x.race_id === r.id && x.user_id === S.me.user_id)?.status;
   const when = [r.race_date ? fmt(r.race_date, {weekday:"short", day:"numeric", month:"short"}) : "", (r.start_time || "").slice(0, 5)].filter(Boolean).join(" ");
   const fee = currentFee(r.fees);
-  const facts = [TYPES[r.type], r.name ? r.distance : "", TRAILY.includes(r.type) && r.elevation_m ? "↑ " + r.elevation_m + " m" : "", when, fee ? "wpisowe " + fee : ""].filter(Boolean).map(esc).join(" · ");
+  const facts = [ r.name ? r.distance : "", TRAILY.includes(r.type) && r.elevation_m ? "↑ " + r.elevation_m + " m" : "", when].filter(Boolean).map(esc).join(" · ") + (fee ? ` · wpisowe <strong>${esc(fee)}</strong>${feeWarning(r.fees)}` : "");
   const going = S.counts[r.id] || 0;
   const who = STATUSES.map(([k, label]) => {
     const people = S.rsvps.filter(x => x.race_id === r.id && x.status === k).map(x => S.users[x.user_id]).filter(Boolean);
@@ -161,7 +172,7 @@ function raceHtml(r) {
   }).join("");
   const myLabel = STATUSES.find(([k]) => k === mine)?.[1];
   return `<details class="race" data-id="${r.id}" ${S.open.has(r.id) ? "open" : ""}>
-    <summary><h3>${esc(r.name || r.distance || "Bieg")}</h3><span class="sf">${facts}</span>
+    <summary><h3>${typeIcon(r.type)}${esc(r.name || r.distance || "Bieg")}</h3><span class="sf">${facts}</span>
       <span class="badge s-${r.spots}">${SPOTS[r.spots]}</span>${going ? `<span class="sf" title="Zapisani, chętni i prawdopodobni">👥 ${going}</span>` : ""}
       ${mine ? `<span class="chip" style="background:var(--${mine})">${esc(myLabel)}</span>` : ""}</summary>
     <div class="race-body">
@@ -186,7 +197,7 @@ function card(e) {
   return `<details class="event" data-id="${e.id}" ${S.openEv.has(e.id) ? "open" : ""}>
     <summary>
       <div class="date"><div class="day${multi ? " multi" : ""}">${d1.getDate()}${multi ? "–" + d2.getDate() : ""}</div><div class="mon">${mon}</div></div>
-      <div class="eh"><h2>${esc(e.name)}</h2>${e.location ? `<span class="sf">${esc(e.location)}</span>` : ""}</div>
+      <div class="eh"><h2>${esc(e.name)}</h2><span class="sf">${[...new Set(races.map(r=>r.type))].map(typeIcon).join("")}${esc(e.location)}</span></div>
       <div class="ec">${n ? `<span class="sf" title="Zapisani, chętni i prawdopodobni (łącznie, bez powtórzeń)">👥 ${n}</span>` : ""}${chip}</div>
     </summary>
     <div class="body">
@@ -201,10 +212,39 @@ function card(e) {
 const TYPES = {trail:"Trail", uliczny:"Uliczny", nw:"Nordic walking", sztafeta_uliczna:"Sztafeta uliczna", sztafeta_trailowa:"Sztafeta trailowa"};
 const TRAILY = ["trail", "sztafeta_trailowa"];
 
+
+const TYPE_COLORS={uliczny:"#2563eb",trail:"#16803d",sztafeta_uliczna:"#9333ea",sztafeta_trailowa:"#0d9488",nw:"#a16207"};
+const SHOE="M2.5 8 Q3 6 5 7 Q7 9 9 8 L11 6.5 Q12 6 13 8 L16 11 Q17 12 20 11.5 Q22 11 22 13 Q22.5 15 20 16.5 Q16 19 10 17.5 L3.5 16.5 Q1.5 16 1.5 14 L2 10 Q2 9 2.5 8 Z";
+const SOLE="M1.8 13 Q5 14 8 14 Q11 14 14 15 Q18 16 22 13";
+let iconSeq=0;
+function typeIcon(type){
+ if(!Object.hasOwn(TYPES,type))return "";
+ const trail=TRAILY.includes(type), relay=type.startsWith("sztafeta"), id="shoe-mask-"+(++iconSeq);
+ let body="";
+ if(type==="nw")body='<path d="M7.5 2 L3 22 M18.5 2 L14 22 M5.5 3 L9 4 M16.5 3 L20 4 M6 6 Q1 4 4 9 L5.5 10 M17 6 Q12 4 15 9 L16.5 10 M2 18 L5 19 M13 18 L16 19"/>';
+ else {
+ const front=trail?(relay?"translate(.5 7) scale(.84)":"translate(0 4)"):(relay?"translate(1 3) rotate(29 12 12) scale(.84)":"rotate(32 12 12)");
+ const back=trail?"translate(3.5 2.5) scale(.84)":"translate(4 -1.5) rotate(29 12 12) scale(.84)";
+ if(trail)body+='<path d="M14 6 L17 1.5 L20 5 L21.5 3.5 L23 6.5"/>';
+ if(relay)body+='<defs><mask id="'+id+'"><rect width="24" height="24" fill="white" stroke="none"/><g transform="'+front+'"><path d="'+SHOE+'" fill="black" stroke="black" stroke-width="3.6"/></g></mask></defs><g mask="url(#'+id+')"><g transform="'+back+'"><path d="'+SHOE+'"/><path d="'+SOLE+'"/></g></g>';
+ body+='<g transform="'+front+'"><path d="'+SHOE+'"/><path d="'+SOLE+'"/>'+ (trail?'<path d="M4 17 V18.5 H6.5 V17.5 M11 17.7 V19 H13.5 V17.7 M17.5 17.5 V18.5 L20 18 V16.8"/>':'<path d="M12 8.5 L10 10 M14 10.5 L12 12"/>')+'</g>';
+ }
+ return '<span class="race-type" tabindex="0" role="img" aria-label="'+esc(TYPES[type])+'" title="'+esc(TYPES[type])+'" style="color:'+TYPE_COLORS[type]+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg></span>';
+}
+function feeWarning(fees){
+ const today=localDateISO(), end=new Date();end.setDate(end.getDate()+7);
+ const tiers=(fees||[]).filter(x=>x.fee).sort((a,b)=>(a.until||"9999").localeCompare(b.until||"9999"));
+ const i=tiers.findIndex(x=>!x.until||x.until>=today), x=tiers[i], next=tiers[i+1];
+ if(!x?.until||!next||x.until>localDateISO(end))return "";
+ const amount=v=>/^\s*\d+(?:[.,]\d+)?\s*(?:zł|PLN)?\s*$/i.test(v)?parseFloat(v.replace(",",".")):NaN;
+ if(!(amount(next.fee)>amount(x.fee)))return "";
+ return ' <span class="fee-warning" title="Podwyżka wpisowego w ciągu 7 dni" aria-label="Podwyżka wpisowego w ciągu 7 dni">◷</span>';
+}
+
 function currentFee(fees) {
   const t = (fees || []).filter(x => x.fee).sort((a, b) => (a.until || "9999").localeCompare(b.until || "9999"));
   if (!t.length) return "";
-  const today = new Date().toLocaleDateString("sv-SE");
+  const today = localDateISO();
   const x = t.find(x => !x.until || x.until >= today);
   return x ? x.fee + (x.until ? " (do " + fmt(x.until, {day:"numeric", month:"numeric"}) + ")" : "") : t[t.length - 1].fee + " (po terminie)";
 }
@@ -272,13 +312,16 @@ function openImport() {
       $("#jout").innerHTML = items.map(x => {
         if (x.errors.length) return `<div>✗ ${esc(x.ev.name || "?")}: ${esc(x.errors.join(", "))}</div>`;
         if (have.has(key(x.ev))) return `<div>⏭ ${esc(x.ev.name)}: już istnieje, pominięte</div>`;
-        ready.push(x);
+        have.add(key(x.ev)); ready.push(x);
         return `<div>✓ ${esc(x.ev.name)}: ${x.races.length} dystansów</div>`;
       }).join("");
       $("#jgo").disabled = !ready.length;
     } catch (err) { $("#jout").innerHTML = `<div class="err">Błąd: ${esc(err.message)}</div>`; }
   };
+  $("#jtxt").oninput=()=>{ready=[];$("#jgo").disabled=true;$("#jout").textContent="Sprawdź ponownie zmieniony JSON.";};
   $("#jgo").onclick = async () => {
+    if($("#jgo").disabled)return;
+    $("#jgo").disabled=true; $("#jcheck").disabled=true; $("#jcancel").disabled=true; $("#jtxt").disabled=true; dlg.dataset.busy="1";
     let n = 0, err = "";
     for (const x of ready) {
       const r = await sb.from("events").insert(x.ev).select("id").single();
@@ -287,7 +330,7 @@ function openImport() {
       if (q.error) { err = q.error.message; await sb.from("events").delete().eq("id", r.data.id); break; }
       n++;
     }
-    dlg.close(); S.error = err ? `Zaimportowano ${n}, błąd: ${err}` : ""; load();
+    delete dlg.dataset.busy; dlg.close(); S.error = err ? `Zaimportowano ${n}, błąd: ${err}` : ""; load();
   };
 }
 
@@ -317,6 +360,8 @@ function openForm(e = {}) {
       return { id: el.dataset.id, data };
     }).filter(r => r.data.name || r.data.distance);
     if (!rows.length) { $("#ferr").textContent = "Dodaj przynajmniej jeden dystans (nazwa albo dystans)."; return; }
+    if(dlg.dataset.busy)return;
+    dlg.dataset.busy="1"; ev.target.querySelectorAll("button,input,select,textarea").forEach(el=>el.disabled=true);
     let id = e.id, error;
     if (id) ({ error } = await sb.from("events").update(fd).eq("id", id));
     else { const r = await sb.from("events").insert(fd).select("id").single(); error = r.error; id = r.data?.id; }
@@ -329,18 +374,23 @@ function openForm(e = {}) {
         ({ error } = r.id ? await sb.from("event_races").update(r.data).eq("id", r.id) : await sb.from("event_races").insert({ ...r.data, event_id: id }));
       }
     }
-    dlg.close(); S.error = error ? "Nie udało się zapisać: " + error.message : ""; load();
+    delete dlg.dataset.busy; dlg.close(); S.error = error ? "Nie udało się zapisać: " + error.message : ""; load();
   };
 }
 
+$("#dlg").addEventListener("cancel",ev=>{if(ev.currentTarget.dataset.busy)ev.preventDefault();});
 document.addEventListener("click", async ev => {
-  const t = ev.target.closest("button"); if (!t) return;
+  const icon=ev.target.closest(".race-type");
+  if(icon){ev.preventDefault();ev.stopPropagation();const was=icon.hasAttribute("data-show");document.querySelectorAll(".race-type[data-show]").forEach(x=>x.removeAttribute("data-show"));if(!was)icon.setAttribute("data-show","");return;}
+  document.querySelectorAll(".race-type[data-show]").forEach(x=>x.removeAttribute("data-show"));
+  const t = ev.target.closest("button"); if (!t || t.disabled) return;
+  try {
   if (t.id === "login") {
     const { error } = await sb.auth.signInWithOAuth({ provider: "google",
       options: { redirectTo: location.origin + location.pathname, queryParams: { access_type: "online", prompt: "select_account" } } });
     if (error) { S.error = "Błąd logowania: " + error.message; render(); }
   }
-  else if (t.id === "logout") { await sb.auth.signOut(); S.me = null; }
+  else if (t.id === "logout") { t.disabled=true; checkResult(await sb.auth.signOut()); S.me = null; }
   else if (t.id === "add") openForm();
   else if (t.id === "pend") openPending();
   else if (t.id === "addRace") { $("#races").insertAdjacentHTML("beforeend", raceRow()); syncDays($("#f")); }
@@ -349,15 +399,17 @@ document.addEventListener("click", async ev => {
   else if (t.dataset.rmtier) t.closest(".tier").remove();
   else if (t.id === "imp") openImport();
   else if (t.dataset.edit) openForm(S.events.find(e => e.id === t.dataset.edit));
-  else if (t.dataset.del) { if (confirm("Usunąć to wydarzenie?")) { await sb.from("events").delete().eq("id", t.dataset.del); load(); } }
-  else if (t.dataset.approve) { await sb.from("allowed_users").update({ approved: true }).eq("user_id", t.dataset.approve); $("#dlg").close(); await load(); if (S.pending.length) openPending(); }
+  else if (t.dataset.del) { if (confirm("Usunąć to wydarzenie?")) { t.disabled=true; checkResult(await sb.from("events").delete().eq("id", t.dataset.del)); await load(); } }
+  else if (t.dataset.approve) { t.disabled=true; checkResult(await sb.from("allowed_users").update({ approved: true }).eq("user_id", t.dataset.approve)); $("#dlg").close(); await load(); if (S.pending.length) openPending(); }
   else if (t.dataset.rsvp) {
+    t.closest(".rsvp").querySelectorAll("button").forEach(b=>b.disabled=true);
     const cur = S.rsvps.find(r => r.race_id === t.dataset.rsvp && r.user_id === S.me.user_id);
     const { error } = cur?.status === t.dataset.status
       ? await sb.from("rsvps").delete().eq("race_id", t.dataset.rsvp).eq("user_id", S.me.user_id)
       : await sb.from("rsvps").upsert({ race_id: t.dataset.rsvp, user_id: S.me.user_id, status: t.dataset.status });
-    S.error = error ? "Nie udało się zapisać statusu: " + error.message : ""; load();
+    S.error = error ? "Nie udało się zapisać statusu: " + error.message : ""; await load();
   }
+  } catch(err){S.error=err.message; if($("#dlg").open){const p=document.createElement("p");p.className="err";p.textContent=err.message;$("#dlg").append(p);}else render();} finally {t.disabled=false;}
 });
 document.addEventListener("change", ev => { if (ev.target.id === "past") { S.past = ev.target.checked; render(); }
   else if (ev.target.dataset.k === "type") ev.target.closest(".rf").querySelector(".elev").hidden = !TRAILY.includes(ev.target.value); });
@@ -408,7 +460,7 @@ function dayOptions(from, to, sel) {
   if (!from) return `<option value="">Najpierw podaj datę wydarzenia</option>`;
   const end = to && to > from ? to : from, opts = [];
   for (let d = new Date(from + "T00:00"); d <= new Date(end + "T00:00"); d.setDate(d.getDate() + 1)) {
-    const v = d.toLocaleDateString("sv-SE");
+    const v = localDateISO(d);
     opts.push(`<option value="${v}" ${v === sel ? "selected" : ""}>${fmt(v, {weekday:"short", day:"numeric", month:"short"})}</option>`);
   }
   return (end > from ? `<option value="">— wybierz dzień —</option>` : "") + opts.join("");
