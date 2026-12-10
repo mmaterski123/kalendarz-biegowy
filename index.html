@@ -78,7 +78,9 @@ dialog input,dialog select,dialog textarea{width:100%;font:inherit;padding:6px 8
 .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 .err{color:var(--out)}
 @media(max-width:480px){details.event>summary{grid-template-columns:60px 1fr auto auto}.day{font-size:1.9rem}.day.multi{font-size:1.45rem}.who b{min-width:100%}}
-a{color:var(--green)}.sf,.facts,.who{color:#495c66}.race>summary::before,details.event>summary::after{font-size:1.25rem}.race>summary{align-items:center}.race-type{display:inline-flex;vertical-align:middle;align-items:center;position:relative;cursor:help;flex:none}.race-type svg{display:block;width:24px;height:24px}.event-types{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}.event-types:empty{display:none}.event-types .race-type svg{width:26px;height:26px}.ec{align-self:start;padding-top:8px;padding-bottom:8px}.participant-count{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.participant-count svg{width:16px;height:16px;flex:none}.race-distance{display:inline-flex;align-items:center;gap:4px;vertical-align:middle}.eh h2{overflow-wrap:anywhere}.race-type:focus-visible{outline:2px solid currentColor}.race-type[data-show]::after{content:attr(aria-label);position:absolute;top:100%;left:0;background:#12222b;color:white;padding:4px 8px;border-radius:4px;white-space:nowrap;z-index:5;font-size:12px}.eh .sf{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.event-location .chip{margin-left:0}.fee-warning{color:#9a580c}button:disabled{opacity:.55;cursor:wait}.race h3{display:flex;align-items:center;gap:5px}@media(max-width:480px){header{flex-wrap:wrap}.me{flex-wrap:wrap}.eh{padding:8px}.ec{max-width:95px}.chip{white-space:normal;text-align:center}.body{padding:10px}.rf .g{grid-template-columns:repeat(2,minmax(0,1fr))}}
+a{color:var(--green)}.sf,.facts,.who{color:#495c66}.race>summary::before,details.event>summary::after{font-size:1.25rem}.race>summary{align-items:center}.race-type{display:inline-flex;vertical-align:middle;align-items:center;position:relative;cursor:help;flex:none}.race-type svg{display:block;width:24px;height:24px}.event-types{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}.event-types:empty{display:none}.event-types .race-type svg{width:26px;height:26px}.ec{align-self:start;padding-top:8px;padding-bottom:8px}.participant-count{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.participant-count svg{width:16px;height:16px;flex:none}.race-distance{display:inline-flex;align-items:center;gap:4px;vertical-align:middle}.eh h2{overflow-wrap:anywhere}.race-type:focus-visible{outline:2px solid currentColor}.race-type[data-show]::after{content:attr(aria-label);position:absolute;top:100%;left:0;background:#12222b;color:white;padding:4px 8px;border-radius:4px;white-space:nowrap;z-index:5;font-size:12px}.eh .sf{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.fee-warning{color:#9a580c}button:disabled{opacity:.55;cursor:wait}.race h3{display:flex;align-items:center;gap:5px}@media(max-width:480px){header{flex-wrap:wrap}.me{flex-wrap:wrap}.eh{padding:8px}.ec{max-width:95px}.chip{white-space:normal;text-align:center}.body{padding:10px}.rf .g{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.eh{padding:5px 12px}.date{padding:7px 4px}.ec{padding:5px 0}.event-location .chip{margin-left:0}.event-tools{display:grid;grid-template-columns:1fr auto;align-items:start;gap:8px}.event-tools>a{grid-column:2;grid-row:1;display:inline-flex;align-items:center;gap:4px;font-size:.9rem}.event-tools details{grid-column:1/-1;grid-row:1;margin:0}.event-tools details>summary{width:max-content;list-style:none;display:flex;align-items:center;gap:8px}.event-tools summary::-webkit-details-marker{display:none}.event-tools summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(-45deg)}.event-tools details[open]>summary::before{transform:rotate(45deg)}.event-tools svg{width:14px;height:14px}.admin-user,.import-item{border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}.admin-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.admin-grid>div{border:1px solid var(--line);padding:8px;border-radius:6px}.admin-user select{margin-top:5px}.import-item pre{white-space:pre-wrap;font-size:.8rem}.admin-user small{display:block;color:var(--mute)}@media(max-width:480px){.eh{padding:5px 8px}}
+.import-diff{width:100%;border-collapse:collapse;font-size:.85rem;table-layout:fixed}.import-diff td,.import-diff th{padding:5px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}.import-diff input{width:auto}.import-diff th:first-child{width:28px}.import-diff th:nth-child(2){width:23%}.import-diff .critical{background:#fff4df}.import-preview h3{margin:12px 0 4px;font-size:1rem}#dlg:has(#jtxt){width:min(850px,96vw)}
 </style>
 </head>
 <body>
@@ -120,7 +122,9 @@ async function load() {
   const { data: me } = checkResult(await sb.from("allowed_users").select("*").eq("user_id", uid).maybeSingle());
   if(version!==loadVersion)return;
   S.me = me;
+  if (me?.blocked) { S.events=[]; S.races=[]; S.rsvps=[]; S.users={}; S.pending=[]; S.emails={}; return render(); }
   if (me) {
+    void sb.rpc("touch_activity").then(r=>{if(r.error)console.warn(r.error.message);});
     const [ev, rs, rc, us, ic] = await Promise.all([
       sb.from("events").select("*").order("event_date"),
       sb.from("rsvps").select("*"),
@@ -132,11 +136,11 @@ async function load() {
     [ev,rs,rc,us,ic].forEach(checkResult);
     S.events = ev.data || []; S.rsvps = rs.data || []; S.races = rc.data || [];
     S.users = Object.fromEntries((us.data || []).filter(u => u.approved).map(u => [u.user_id, u]));
-    S.pending = me.is_admin ? (us.data || []).filter(u => !u.approved) : [];
+    S.pending = me.is_admin ? (us.data || []).filter(u => !u.approved && !u.blocked) : [];
     S.counts = {}; S.evCounts = {};
     (ic.data || []).forEach(x => { if (x.rc) S.counts[x.rc] = x.n; else S.evCounts[x.ev] = x.n; });
     S.emails = {};
-    if (me.is_admin && S.pending.length) { const em = await sb.from("user_emails").select("*"); if(version!==loadVersion)return; if(em.error) console.warn("Optional user_emails lookup failed:", em.error.message); else S.emails = Object.fromEntries((em.data || []).map(x => [x.user_id, x.email])); }
+
     if (S.error.startsWith("Błąd odczytu:")) S.error = "";
   }
   render();
@@ -155,16 +159,17 @@ function render() {
     app.innerHTML = `<div class="center"><h1>Chwileczkę…</h1>${S.error ? `<p class="err">${esc(S.error)}</p>` : ""}<p>Twoje konto jest jeszcze zakładane. Odśwież stronę za moment.</p><button id="logout">Wyloguj</button></div>`;
     return;
   }
+  if(S.me.blocked){app.innerHTML=`<div class="center"><h1>Konto zablokowane</h1><p>Skontaktuj się z administratorem.</p><button id="logout">Wyloguj</button></div>`;return;}
   const ok = S.me.approved;
   const today = localDateISO();
   document.title = (S.pending.length ? `(${S.pending.length}) ` : "") + "Kalendarz biegowy";
   const list = S.events.filter(e => S.past || (e.end_date || e.event_date) >= today);
   app.innerHTML = `
     <header><h1>Kalendarz biegowy</h1>
-      ${S.pending.length ? `<button class="primary" id="pend">Do zatwierdzenia: ${S.pending.length}</button>` : ""}
+      ${ok && S.me.is_admin ? `<button id="pend">Administracja${S.pending.length ? ` (${S.pending.length})` : ""}</button>` : ""}
       <div class="me">${avatar(S.me)}<span>${esc(S.me.name)}</span><button id="logout">Wyloguj</button></div></header>
     ${ok ? "" : `<div class="panel"><b>Czekasz na zatwierdzenie.</b> Możesz przeglądać wydarzenia i zaznaczać swoje statusy, ale inni zobaczą je dopiero po zatwierdzeniu Twojego konta przez admina.</div>`}
-    <div class="bar"><span>${ok ? `<button class="primary" id="add">Dodaj wydarzenie</button> ` : ""}${S.me.is_admin ? `<button id="imp">Import JSON</button>` : ""}</span>
+    <div class="bar"><span>${ok ? `<button class="primary" id="add">Dodaj wydarzenie</button> ` : ""}${S.me.is_admin ? `<button id="imp">Import JSON</button> <button id="merge">Scal wydarzenia</button>` : ""}</span>
       <label><input type="checkbox" id="past" ${S.past ? "checked" : ""}> Pokaż minione</label></div>
     ${S.error ? `<p class="err">${esc(S.error)}</p>` : ""}
     ${list.length ? list.map(card).join("") : `<div class="panel center">Brak wydarzeń. Dodaj pierwsze.</div>`}`;
@@ -216,8 +221,7 @@ function card(e) {
       <div class="ec"><div class="event-types">${[...new Set(races.map(r=>r.type))].map(typeIcon).join("")}</div>${n ? `<span class="sf participant-count" title="Zapisani, chętni i prawdopodobni (łącznie, bez powtórzeń)">${n} ${usersIcon()}</span>` : ""}</div>
     </summary>
     <div class="body">
-      ${e.description ? `<details class="more"><summary>Opis</summary><p class="desc">${esc(e.description)}</p></details>` : ""}
-      ${isUrl(e.url) ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">Strona wydarzenia</a>` : ""}
+      <div class="event-tools">${e.description ? `<details class="more"><summary>Opis</summary><p class="desc">${esc(e.description)}</p></details>` : ""}${isUrl(e.url) ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">Strona wydarzenia <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6"/></svg></a>` : ""}</div>
       ${races.map(raceHtml).join("")}
       ${canEdit ? `<div class="owner"><button data-edit="${e.id}">Edytuj</button><button data-del="${e.id}">Usuń</button></div>` : ""}
     </div></details>`;
@@ -309,46 +313,58 @@ function normalize(raw) {
   });
 }
 
-function openImport() {
-  const dlg = $("#dlg");
-  dlg.innerHTML = `<h2>Import wydarzeń (JSON)</h2>
-    <textarea id="jtxt" rows="10" placeholder='{"events":[...]}' style="width:100%;font-family:monospace"></textarea>
-    <div id="jout" class="who" style="margin-top:8px"></div>
-    <div class="row"><button type="button" id="jcancel">Zamknij</button><button type="button" id="jcheck">Sprawdź</button><button type="button" class="primary" id="jgo" disabled>Importuj</button></div>`;
-  dlg.showModal();
-  let ready = [];
-  $("#jcancel").onclick = () => dlg.close();
-  $("#jcheck").onclick = () => {
-    $("#jgo").disabled = true; ready = [];
-    try {
-      const items = normalize(JSON.parse($("#jtxt").value));
-      const key = e => (e.name || "").trim().toLowerCase() + "|" + e.event_date;
-      const have = new Set(S.events.map(key));
-      $("#jout").innerHTML = items.map(x => {
-        if (x.errors.length) return `<div>✗ ${esc(x.ev.name || "?")}: ${esc(x.errors.join(", "))}</div>`;
-        if (have.has(key(x.ev))) return `<div>⏭ ${esc(x.ev.name)}: już istnieje, pominięte</div>`;
-        have.add(key(x.ev)); ready.push(x);
-        return `<div>✓ ${esc(x.ev.name)}: ${x.races.length} dystansów</div>`;
-      }).join("");
-      $("#jgo").disabled = !ready.length;
-    } catch (err) { $("#jout").innerHTML = `<div class="err">Błąd: ${esc(err.message)}</div>`; }
-  };
-  $("#jtxt").oninput=()=>{ready=[];$("#jgo").disabled=true;$("#jout").textContent="Sprawdź ponownie zmieniony JSON.";};
-  $("#jgo").onclick = async () => {
-    if($("#jgo").disabled)return;
-    $("#jgo").disabled=true; $("#jcheck").disabled=true; $("#jcancel").disabled=true; $("#jtxt").disabled=true; dlg.dataset.busy="1";
-    let n = 0, err = "";
-    for (const x of ready) {
-      const r = await sb.from("events").insert(x.ev).select("id").single();
-      if (r.error) { err = r.error.message; break; }
-      const q = await sb.from("event_races").insert(x.races.map(k => ({ ...k, event_id: r.data.id })));
-      if (q.error) { err = q.error.message; await sb.from("events").delete().eq("id", r.data.id); break; }
-      n++;
-    }
-    delete dlg.dataset.busy; dlg.close(); S.error = err ? `Zaimportowano ${n}, błąd: ${err}` : ""; load();
-  };
+const normName=v=>String(v||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ł/g,"l").replace(/\b\d{4}\b/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const eventLabel=e=>e.event_date+" · "+e.name+" · "+(e.location||"");
+const raceLabel=r=>(r.name||"")+" "+(r.distance||"")+" "+(r.race_date||"")+" "+(r.type||"");
+function distanceKey(v){return String(v??"").toLowerCase().replace(/km\b/g,"").replace(/[×✕]/g,"x").replace(/,/g,".").replace(/\s+/g,"");}
+function raceMatches(a,b){
+ if(a.type&&b.type&&a.type!==b.type)return false;
+ const an=normName(a.name),bn=normName(b.name),ad=distanceKey(a.distance),bd=distanceKey(b.distance);
+ const sameDistance=!!ad&&ad===bd||a.distance_km!=null&&b.distance_km!=null&&Number(a.distance_km)===Number(b.distance_km);
+ const sameName=!!an&&an===bn;
+ const similarName=!!an&&!!bn&&(an.startsWith(bn+" ")||bn.startsWith(an+" "));
+ return sameName||sameDistance&&(!an||!bn||similarName||a.race_date===b.race_date);
 }
-
+function importEqual(k,a,b){
+ if(k==="start_time")return String(a??"").replace(/:00$/,(m,offset,str)=>str.length===8?"":m)===String(b??"").replace(/:00$/,(m,offset,str)=>str.length===8?"":m);
+ if(["distance_km","elevation_m"].includes(k)&&a!=null&&b!=null)return Number(a)===Number(b);
+ return JSON.stringify(a??null)===JSON.stringify(b??null);
+}
+function openImport(){
+ const dlg=$("#dlg");dlg.innerHTML='<h2>Import JSON</h2><textarea id="jtxt" rows="9" placeholder=\'{"events":[...]}\'></textarea><div id="jout"></div><p class="err" id="je"></p><div class="row"><button id="jcancel">Zamknij</button><button id="jcheck">Sprawdź</button><button class="primary" id="jgo" disabled>Importuj</button></div>';dlg.showModal();
+ let items=[];
+ $("#jcancel").onclick=()=>dlg.close();
+ $("#jtxt").oninput=()=>{items=[];$("#jout").innerHTML="";$("#jgo").disabled=true;};
+ const options=(arr,label)=>arr.map(e=>'<option value="'+e.id+'">'+esc(label(e))+'</option>').join("");
+ function patch(raw,normalized){return Object.fromEntries(Object.entries(normalized).filter(([k,v])=>Object.hasOwn(raw,k)&&v!==null&&v!==""&&!(k==="spots"&&v==="unknown")&&!(k==="fees"&&!v.length)));}
+ function refresh(i){const x=items[i], el=$("#ji"+i), id=el.querySelector(".event-choice").value, target=S.events.find(e=>e.id===id), races=target?S.races.filter(r=>r.event_id===id):[];el.querySelector(".race-choices").innerHTML=id==="skip"?"":x.races.map((r,j)=>'<label>'+esc(raceLabel(r))+'</label><select data-race="'+j+'"><option value="skip">Pomiń dystans</option><option value="">Dodaj dystans</option>'+options(races,raceLabel)+'</select>').join("");if(!target&&id!=="skip")el.querySelectorAll("[data-race]").forEach(t=>t.value="");if(target)x.races.forEach((r,j)=>{const m=races.filter(q=>raceMatches(r,q));if(m.length===1)el.querySelector('[data-race="'+j+'"]').value=m[0].id;});preview(i);}
+ function payload(i,selected=false){
+ const x=items[i],el=$("#ji"+i),id=el.querySelector(".event-choice").value;if(id==="skip")return null;
+ const target=S.events.find(e=>e.id===id);
+ function pick(obj,old,scope){if(!selected)return obj;return Object.fromEntries(Object.entries(obj).filter(([k,v])=>k==="id"||(!importEqual(k,v,old?.[k])&&el.querySelector('input[data-field="'+scope+':'+k+'"]')?.checked)));}
+ const ev=target?pick(patch(x.raw,x.ev),target,"event"):x.ev;
+ const races=x.races.flatMap((r,j)=>{const rid=el.querySelector('[data-race="'+j+'"]').value;if(rid==="skip")return [];if(!rid)return [r];const obj=pick(patch(x.rawRaces[j],r),S.races.find(q=>q.id===rid),"race"+j);return [{...obj,id:rid}];});
+ return {p_event:ev,p_races:races,p_event_id:target?.id||null};
+ }
+ const labels={name:"Nazwa",event_date:"Data wydarzenia",end_date:"Data końca",location:"Miejscowość",url:"Link",description:"Opis",distance:"Dystans",distance_km:"Dystans (km)",race_date:"Data startu",start_time:"Godzina startu",spots:"Miejsca",type:"Typ",elevation_m:"Przewyższenie",notes:"Uwagi",fees:"Wpisowe"};
+ const critical=new Set(["event_date","end_date","race_date","start_time","distance","distance_km","type"]);
+ function display(k,v){if(v==null||v==="")return "—";if(k==="fees")return v.map(t=>t.fee+(t.until?" (do "+t.until+")":"")).join("\n")||"—";if(k==="spots")return SPOTS[v]||v;if(k==="type")return TYPES[v]||v;return String(v);}
+ function preview(i){
+ const el=$("#ji"+i),p=payload(i),out=el.querySelector(".import-preview");
+ if(!p){out.textContent="Pominięte";return;}
+ const table=(obj,old,scope)=>{const rows=Object.entries(obj).filter(([k,v])=>k!=="id"&&!importEqual(k,v,old?.[k]));return rows.length?'<table class="import-diff"><thead><tr><th></th><th>Pole</th><th>Obecnie</th><th>Po imporcie</th></tr></thead><tbody>'+rows.map(([k,v])=>'<tr class="'+(critical.has(k)?"critical":"")+'"><td><input type="checkbox" aria-label="'+esc(labels[k]||k)+'" data-field="'+scope+':'+k+'" '+(critical.has(k)||["name","description","spots"].includes(k)?"":"checked")+'></td><td>'+esc(labels[k]||k)+(critical.has(k)?" ⚠":"")+'</td><td>'+esc(display(k,old?.[k]))+'</td><td>'+esc(display(k,v))+'</td></tr>').join("")+'</tbody></table>':"<p>Bez zmian</p>";};
+ let html=p.p_event_id?'<h3>Wydarzenie</h3>'+table(p.p_event,S.events.find(e=>e.id===p.p_event_id),"event"):"<p>Nowe wydarzenie</p>";
+ items[i].races.forEach((r,j)=>{const rid=el.querySelector('[data-race="'+j+'"]').value;if(rid==="skip"){html+='<p>Pominięty dystans: '+esc(raceLabel(r))+'</p>';return;}if(!rid){html+='<p>Nowy dystans: '+esc(raceLabel(r))+'</p>';return;}const old=S.races.find(q=>q.id===rid);html+='<h3>'+esc(raceLabel(old))+'</h3>'+table(patch(items[i].rawRaces[j],r),old,"race"+j);});
+ out.innerHTML=html;
+ }
+ $("#jcheck").onclick=()=>{try{const raw=JSON.parse($("#jtxt").value), arr=Array.isArray(raw)?raw:raw.events;items=normalize(raw).map((x,i)=>({...x,raw:arr[i],rawRaces:(arr[i].races||[]).filter(r=>r.name||r.distance)}));$("#jout").innerHTML=items.map((x,i)=>{if(x.errors.length)return '<p class="err">'+esc(x.errors.join(", "))+'</p>';const candidates=S.events.filter(e=>e.event_date===x.ev.event_date||normName(e.name)===normName(x.ev.name)||(e.url&&e.url===x.ev.url));return '<div class="import-item" id="ji'+i+'"><b>'+esc(eventLabel(x.ev))+'</b><label>Wydarzenie docelowe</label><select class="event-choice"><option value="skip">Pomiń</option><option value="">Dodaj nowe</option><optgroup label="Potencjalne dopasowania">'+options(candidates,eventLabel)+'</optgroup><optgroup label="Pozostałe">'+options(S.events.filter(e=>!candidates.includes(e)),eventLabel)+'</optgroup></select><div class="race-choices"></div><div class="import-preview"></div></div>';}).join("");items.forEach((x,i)=>{if(x.errors.length)return;const el=$("#ji"+i),exact=S.events.filter(e=>e.event_date===x.ev.event_date&&normName(e.name)===normName(x.ev.name)),possible=S.events.some(e=>e.event_date===x.ev.event_date||normName(e.name)===normName(x.ev.name)||(e.url&&e.url===x.ev.url));el.querySelector(".event-choice").value=exact.length===1?exact[0].id:possible?"skip":"";refresh(i);el.onchange=e=>{if(e.target.classList.contains("event-choice"))refresh(i);else if(e.target.matches("[data-race]"))preview(i);};});$("#jgo").disabled=false;$("#je").textContent="";}catch(e){$("#je").textContent=e.message;$("#jgo").disabled=true;}};
+ $("#jgo").onclick=async()=>{let n=0;try{const ps=items.map((x,i)=>x.errors.length?null:payload(i,true)).filter(Boolean).map(p=>({...p,p_races:p.p_races.filter(r=>!r.id||Object.keys(r).length>1)})).filter(p=>!p.p_event_id||Object.keys(p.p_event).length||p.p_races.length);const ids=ps.map(p=>p.p_event_id).filter(Boolean);if(new Set(ids).size!==ids.length)throw Error("Powtórzone wydarzenie docelowe");const keys=ps.filter(p=>!p.p_event_id).map(p=>normName(p.p_event.name)+"|"+p.p_event.event_date);if(new Set(keys).size!==keys.length)throw Error("Powtórzone nowe wydarzenie");if(!ps.length){$("#je").textContent="Brak wybranych zmian.";return;}if(ps.some(p=>!p.p_event_id&&!p.p_races.length))throw Error("Nowe wydarzenie wymaga dystansu");for(const p of ps){const ids=p.p_races.map(r=>r.id).filter(Boolean);if(new Set(ids).size!==ids.length)throw Error("Powtórzony dystans docelowy");}if($("#jout").querySelector(".critical input:checked")&&!confirm("Wybrano zmianę daty, godziny, dystansu lub typu. Potwierdzasz?"))return;if(!confirm("Importować "+ps.length+" wydarzeń?"))return;dlg.dataset.busy="1";dlg.querySelectorAll("button,select,textarea,input").forEach(e=>e.disabled=true);for(const p of ps){checkResult(await sb.rpc("admin_import_event",p));n++;}dlg.close();await load();}catch(e){$("#je").textContent="Zapisano "+n+": "+e.message;await load();dlg.querySelectorAll("button,select,textarea,input").forEach(e=>e.disabled=false);$("#jgo").disabled=true;}finally{delete dlg.dataset.busy;}};
+}
+function openMerge(){
+ const dlg=$("#dlg"), opts=S.events.map(e=>'<option value="'+e.id+'">'+esc(eventLabel(e))+'</option>').join("");dlg.innerHTML='<h2>Scal wydarzenia</h2><label>Źródłowe (zostanie usunięte)</label><select id="ms"><option value="">Wybierz</option>'+opts+'</select><label>Docelowe (pozostanie)</label><select id="mt"><option value="">Wybierz</option>'+opts+'</select><div id="mm"></div><label>Konflikty deklaracji</label><select id="mc"><option value="target">Zachowaj docelowe</option><option value="source">Zachowaj źródłowe</option></select><p class="err" id="me"></p><div class="row"><button id="mx">Anuluj</button><button class="primary" id="mg" disabled>Scal</button></div>';dlg.showModal();
+ function draw(){const a=$("#ms").value,b=$("#mt").value,valid=a&&b&&a!==b;$("#mg").disabled=!valid;const src=S.races.filter(r=>r.event_id===a),dst=S.races.filter(r=>r.event_id===b);$("#mm").innerHTML=valid?src.map(r=>'<label>'+esc(raceLabel(r))+'</label><select data-source="'+r.id+'"><option value="">Przenieś bez scalania</option>'+dst.map(t=>'<option value="'+t.id+'">'+esc(raceLabel(t))+'</option>').join("")+'</select>').join(""):"";if(valid)src.forEach(r=>{const m=dst.filter(t=>raceMatches(r,t));if(m.length===1)$("#mm").querySelector('[data-source="'+r.id+'"]').value=m[0].id;});}
+ $("#ms").onchange=$("#mt").onchange=draw;$("#mx").onclick=()=>dlg.close();$("#mg").onclick=async()=>{const map=Object.fromEntries([...$("#mm").querySelectorAll("select")].filter(t=>t.value).map(t=>[t.dataset.source,t.value]));if(new Set(Object.values(map)).size!==Object.keys(map).length){$("#me").textContent="Powtórzony dystans docelowy";return;}if(!confirm("Scalić wydarzenia? Źródłowe zostanie usunięte. Metadane docelowe pozostaną."))return;dlg.dataset.busy="1";dlg.querySelectorAll("button,select").forEach(e=>e.disabled=true);try{const q=checkResult(await sb.rpc("admin_merge_events",{p_source_id:$("#ms").value,p_target_id:$("#mt").value,p_race_map:map,p_conflict:$("#mc").value}));dlg.close();await load();alert("Scalono. Konflikty: "+q.data.conflicts);}catch(e){$("#me").textContent=e.message;dlg.querySelectorAll("button,select").forEach(e=>e.disabled=false);}finally{delete dlg.dataset.busy;}};
+}
 function openForm(e = {}) {
   const dlg = $("#dlg");
   const races = e.id ? S.races.filter(r => r.event_id === e.id).map(r => ({...r, start_time: (r.start_time || "").slice(0, 5)})) : [{}];
@@ -407,7 +423,8 @@ document.addEventListener("click", async ev => {
   }
   else if (t.id === "logout") { t.disabled=true; checkResult(await sb.auth.signOut()); S.me = null; }
   else if (t.id === "add") openForm();
-  else if (t.id === "pend") openPending();
+  else if (t.id === "pend") await openPending();
+  else if (t.id === "merge") openMerge();
   else if (t.id === "addRace") { $("#races").insertAdjacentHTML("beforeend", raceRow()); syncDays($("#f")); }
   else if (t.dataset.rm) t.closest(".rf").remove();
   else if (t.dataset.addtier) t.closest(".rf").querySelector(".tiers").insertAdjacentHTML("beforeend", tierRow());
@@ -428,13 +445,14 @@ document.addEventListener("click", async ev => {
 });
 document.addEventListener("change", ev => { if (ev.target.id === "past") { S.past = ev.target.checked; render(); }
   else if (ev.target.dataset.k === "type") ev.target.closest(".rf").querySelector(".elev").hidden = !TRAILY.includes(ev.target.value); });
-function openPending() {
-  const dlg = $("#dlg");
-  dlg.innerHTML = `<h2>Do zatwierdzenia</h2>${S.pending.map(u =>
-    `<p style="display:flex;align-items:center;gap:8px;margin:8px 0">${avatar(u)}<span style="flex:1">${esc(u.name || "Bez nazwy")}${S.emails?.[u.user_id] ? ` <small>${esc(S.emails[u.user_id])}</small>` : ""}</span><button class="primary" data-approve="${u.user_id}">Zatwierdź</button></p>`).join("") || "<p>Nikogo nie ma w kolejce.</p>"}
-    <div class="row"><button type="button" id="pclose">Zamknij</button></div>`;
-  dlg.showModal();
-  $("#pclose").onclick = () => dlg.close();
+async function openPending(){
+ const dlg=$("#dlg"); dlg.innerHTML='<h2>Administracja</h2><p>Ładowanie…</p><button id="pclose">Zamknij</button>';if(!dlg.open)dlg.showModal();$("#pclose").onclick=()=>dlg.close();
+ const [u,q]=await Promise.all([sb.rpc("admin_users"),sb.rpc("admin_stats")]);checkResult(u);checkResult(q);if(!dlg.open)return;
+ const stats=q.data, users=u.data||[], dt=v=>v?new Date(v).toLocaleString("pl-PL"):"—";
+ dlg.innerHTML='<h2>Administracja</h2><div class="admin-grid">'+[["Użytkownicy",stats.users],["Zatwierdzeni",stats.approved],["Oczekujący",stats.pending],["Zablokowani",stats.blocked],["Aktywni 24 h",stats.active_24h],["Aktywni 7 dni",stats.active_7d],["Aktywni 30 dni",stats.active_30d],["Wydarzenia / dystanse",stats.events+" / "+stats.races]].map(([k,v])=>'<div>'+esc(k)+'<br><b>'+esc(v)+'</b></div>').join("")+'</div><p>'+STATUSES.map(([k,l])=>esc(l)+": "+(stats.statuses[k]||0)).join(" · ")+'</p><label>Filtr</label><select id="uf"><option value="">Wszyscy</option><option value="approved">Zatwierdzeni</option><option value="pending">Oczekujący</option><option value="blocked">Zablokowani</option></select><div id="ul"></div><p id="ue" class="err"></p><button id="pclose">Zamknij</button>';
+ function draw(){ $("#ul").innerHTML=users.filter(x=>!$("#uf").value||$("#uf").value===(x.blocked?"blocked":x.approved?"approved":"pending")).map(x=>{const state=x.blocked?"blocked":x.approved?"approved":"pending";return '<div class="admin-user">'+avatar(x)+' <b>'+esc(x.name||"Bez nazwy")+'</b><small>'+esc(x.email)+'</small><small>Rejestracja: '+dt(x.created_at)+' · Logowanie: '+dt(x.last_sign_in_at)+'</small><small>Aktywność: '+dt(x.last_seen_at)+' · Deklaracja: '+dt(x.last_rsvp_at)+'</small><small>Deklaracje: '+x.rsvp_count+' · Zapisani: '+x.signed_count+' · Wydarzenia: '+x.event_count+'</small>'+(x.is_admin?'Administrator':'<select data-user="'+x.user_id+'">'+[["pending","Oczekujący"],["approved","Zatwierdzony"],["blocked","Zablokowany"]].map(([k,l])=>'<option value="'+k+'" '+(state===k?'selected':'')+'>'+l+'</option>').join("")+'</select>')+'</div>';}).join("");}
+ $("#uf").onchange=draw;draw();$("#pclose").onclick=()=>dlg.close();
+ $("#ul").onchange=async e=>{const t=e.target;if(!t.dataset.user)return;if(!confirm("Zmienić status użytkownika?")){draw();return;}t.disabled=true;try{checkResult(await sb.rpc("admin_set_user_status",{p_user_id:t.dataset.user,p_status:t.value}));await load();await openPending();}catch(err){$("#ue").textContent=err.message;draw();}};
 }
 function maybeWelcome() {
   if (!S.me || $("#dlg").open) return;
@@ -459,15 +477,13 @@ function maybeWelcome() {
   dlg.showModal();
   $("#wok").onclick = () => dlg.close();
 }
-async function pollPending() {
-  if (!S.me || document.hidden) return;
-  if (S.me.is_admin) {
-    const { data } = await sb.from("allowed_users").select("user_id").eq("approved", false);
-    if ((data || []).length !== S.pending.length) load();
-  } else if (!S.me.approved) {
-    const { data } = await sb.from("allowed_users").select("approved").eq("user_id", S.me.user_id).maybeSingle();
-    if (data?.approved) load();
-  }
+async function pollPending(){
+ if(!S.me||document.hidden)return;
+ const {data,error}=await sb.from("allowed_users").select("approved,blocked,is_admin").eq("user_id",S.me.user_id).maybeSingle();
+ if(error||!data)return;
+ if(data.approved!==S.me.approved||data.blocked!==S.me.blocked||data.is_admin!==S.me.is_admin){await load();return;}
+ if(!data.blocked)await sb.rpc("touch_activity");
+ if(data.is_admin&&data.approved){const q=await sb.from("allowed_users").select("user_id").eq("approved",false).eq("blocked",false);if(!q.error&&q.data.length!==S.pending.length)await load();}
 }
 setInterval(pollPending, 60000);
 document.addEventListener("visibilitychange", pollPending);
