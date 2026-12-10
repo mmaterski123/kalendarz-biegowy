@@ -1,13 +1,33 @@
-# Kalendarz biegowy: uruchomienie
+# Kalendarz biegowy
 
-1. **Supabase**: załóż projekt, w SQL Editor uruchom `schema.sql`.
-2. **Facebook**: na developers.facebook.com utwórz apkę (typ Consumer / Facebook Login). W Supabase → Authentication → Providers → Facebook wklej App ID i App Secret, a z Supabase skopiuj Callback URL do ustawień Facebook Login → Valid OAuth Redirect URIs.
-3. **Supabase → Authentication → URL Configuration**: ustaw Site URL na adres GitHub Pages (np. `https://twojnick.github.io/kalendarz-biegowy/`).
-4. W `index.html` uzupełnij `SUPABASE_URL` i `SUPABASE_ANON_KEY` (klucz anon jest publiczny, dostępu pilnuje RLS).
-5. Wrzuć `index.html` do repo i włącz GitHub Pages (Settings → Pages).
-6. Zaloguj się jako pierwszy przez FB, potem w SQL Editor nadaj sobie uprawnienia:
-   ```sql
-   update allowed_users set approved = true, is_admin = true where name = 'Twoje Imię Nazwisko';
-   ```
-   Znajomych zatwierdzasz już przyciskiem w aplikacji.
-7. Żeby znajomi mogli się logować, przełącz apkę FB w tryb Live (wymaga polityki prywatności i ikony apki).
+Wspólny kalendarz zawodów biegowych dla znajomych i osób planujących starty. Hobbystyczny projekt ułatwiający wybór zawodów i koordynację planów.
+
+**[Otwórz kalendarz](https://mmaterski123.github.io/kalendarz-biegowy/)**
+
+## Funkcje
+
+- Kalendarz wydarzeń i dystansów, z terminami potwierdzonymi lub szacunkowymi.
+- Informacje o zapisach, wpisowym, godzinach startu i przewyższeniach.
+- Deklaracje uczestnictwa oraz podgląd zainteresowania znajomych.
+- Ostrzeżenia o nakładających się terminach.
+- Dodawanie i edycja wydarzeń przez uprawnionych użytkowników.
+- Administracyjny import JSON z podglądem zmian, scalanie duplikatów i kosz.
+
+## Dostęp
+
+Logowanie przez Google. Pełny dostęp społecznościowy i możliwość dodawania wydarzeń wymagają zatwierdzenia konta przez administratora.
+
+## Technologie
+
+- HTML, CSS i JavaScript
+- GitHub Pages – hosting frontendu
+- Supabase – PostgreSQL, uwierzytelnianie i API
+- Google OAuth
+
+## Rozwój
+
+Wersja produkcyjna znajduje się w `index.html`, a wersja testowa w `beta/index.html`. Obie korzystają z tej samej bazy danych, dlatego operacje na danych w wersji beta mogą wpływać na produkcję.
+
+Konfiguracja backendu i migracje są utrzymywane oddzielnie. Repozytorium frontendu nie stanowi kompletnej instrukcji samodzielnego wdrożenia.
+
+Projekt hobbystyczny, rozwijany na potrzeby społeczności biegowej.
