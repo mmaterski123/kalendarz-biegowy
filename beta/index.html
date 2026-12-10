@@ -79,7 +79,7 @@ dialog input,dialog select,dialog textarea{width:100%;font:inherit;padding:6px 8
 .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 .err{color:var(--out)}
 @media(max-width:480px){details.event>summary{grid-template-columns:60px 1fr auto auto}.day{font-size:1.9rem}.day.multi{font-size:1.45rem}.who b{min-width:100%}}
-a{color:var(--green)}.sf,.facts,.who{color:#495c66}.race>summary::before,details.event>summary::after{font-size:1.25rem}.race>summary{align-items:center}.race-type{display:inline-flex;vertical-align:middle;align-items:center;position:relative;cursor:help;flex:none}.race-type svg{display:block;width:20px;height:20px}.race-type:focus-visible{outline:2px solid currentColor}.race-type[data-show]::after{content:attr(aria-label);position:absolute;top:100%;left:0;background:#12222b;color:white;padding:4px 8px;border-radius:4px;white-space:nowrap;z-index:5;font-size:12px}.eh .sf{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.fee-warning{color:#9a580c}button:disabled{opacity:.55;cursor:wait}.race h3{display:flex;align-items:center;gap:5px}@media(max-width:480px){header{flex-wrap:wrap}.me{flex-wrap:wrap}.eh{padding:8px}.ec{max-width:95px}.chip{white-space:normal;text-align:center}.body{padding:10px}.rf .g{grid-template-columns:repeat(2,minmax(0,1fr))}}
+a{color:var(--green)}.sf,.facts,.who{color:#495c66}.race>summary::before,details.event>summary::after{font-size:1.25rem}.race>summary{align-items:center}.race-type{display:inline-flex;vertical-align:middle;align-items:center;position:relative;cursor:help;flex:none}.race-type svg{display:block;width:24px;height:24px}.eh h2 .race-type svg{width:26px;height:26px}.eh h2 .race-type{margin-left:4px}.eh h2{overflow-wrap:anywhere}.race-type:focus-visible{outline:2px solid currentColor}.race-type[data-show]::after{content:attr(aria-label);position:absolute;top:100%;left:0;background:#12222b;color:white;padding:4px 8px;border-radius:4px;white-space:nowrap;z-index:5;font-size:12px}.eh .sf{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.fee-warning{color:#9a580c}button:disabled{opacity:.55;cursor:wait}.race h3{display:flex;align-items:center;gap:5px}@media(max-width:480px){header{flex-wrap:wrap}.me{flex-wrap:wrap}.eh{padding:8px}.ec{max-width:95px}.chip{white-space:normal;text-align:center}.body{padding:10px}.rf .g{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -185,7 +185,7 @@ function raceHtml(r) {
   }).join("");
   const myLabel = STATUSES.find(([k]) => k === mine)?.[1];
   return `<details class="race" data-id="${r.id}" ${S.open.has(r.id) ? "open" : ""}>
-    <summary><h3>${typeIcon(r.type)}${esc(r.name || r.distance || "Bieg")}</h3><span class="sf">${facts}</span>
+    <summary><h3>${esc(r.name || r.distance || "Bieg")}${typeIcon(r.type)}</h3><span class="sf">${facts}</span>
       <span class="badge s-${r.spots}">${SPOTS[r.spots]}</span>${going ? `<span class="sf" title="Zapisani, chętni i prawdopodobni">👥 ${going}</span>` : ""}
       ${mine ? `<span class="chip" style="background:var(--${mine})">${esc(myLabel)}</span>` : ""}</summary>
     <div class="race-body">
@@ -210,7 +210,7 @@ function card(e) {
   return `<details class="event" data-id="${e.id}" ${S.openEv.has(e.id) ? "open" : ""}>
     <summary>
       <div class="date" data-month="${d1.getMonth()+1}"><div class="day${multi ? " multi" : ""}">${d1.getDate()}${multi ? "–" + d2.getDate() : ""}</div><div class="mon">${mon}</div></div>
-      <div class="eh"><h2>${esc(e.name)}</h2><span class="sf">${[...new Set(races.map(r=>r.type))].map(typeIcon).join("")}${esc(e.location)}</span></div>
+      <div class="eh"><h2>${esc(e.name)} ${[...new Set(races.map(r=>r.type))].map(typeIcon).join("")}</h2><span class="sf">${esc(e.location)}</span></div>
       <div class="ec">${n ? `<span class="sf" title="Zapisani, chętni i prawdopodobni (łącznie, bez powtórzeń)">👥 ${n}</span>` : ""}${chip}</div>
     </summary>
     <div class="body">
