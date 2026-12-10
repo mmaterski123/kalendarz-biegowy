@@ -82,6 +82,7 @@ dialog input,dialog select,dialog textarea{width:100%;font:inherit;padding:6px 8
 a{color:var(--green)}.sf,.facts,.who{color:#495c66}.race>summary::before,details.event>summary::after{font-size:1.25rem}.race>summary{align-items:center}.race-type{display:inline-flex;vertical-align:middle;align-items:center;position:relative;cursor:help;flex:none}.race-type svg{display:block;width:24px;height:24px}.event-types{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}.event-types:empty{display:none}.event-types .race-type svg{width:26px;height:26px}.ec{align-self:start;padding-top:8px;padding-bottom:8px}.participant-count{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.participant-count svg{width:16px;height:16px;flex:none}.race-distance{display:inline-flex;align-items:center;gap:4px;vertical-align:middle}.eh h2{overflow-wrap:anywhere}.race-type:focus-visible{outline:2px solid currentColor}.race-type[data-show]::after{content:attr(aria-label);position:absolute;top:100%;left:0;background:#12222b;color:white;padding:4px 8px;border-radius:4px;white-space:nowrap;z-index:5;font-size:12px}.eh .sf{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.fee-warning{color:#9a580c}button:disabled{opacity:.55;cursor:wait}.race h3{display:flex;align-items:center;gap:5px}@media(max-width:480px){header{flex-wrap:wrap}.me{flex-wrap:wrap}.eh{padding:8px}.ec{max-width:95px}.chip{white-space:normal;text-align:center}.body{padding:10px}.rf .g{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .eh{padding:5px 12px}.date{padding:7px 4px}.ec{padding:5px 0}.event-location .chip{margin-left:0}.event-tools{display:grid;grid-template-columns:1fr auto;align-items:start;gap:8px}.event-tools>a{grid-column:2;grid-row:1;display:inline-flex;align-items:center;gap:4px;font-size:.9rem}.event-tools details{grid-column:1/-1;grid-row:1;margin:0}.event-tools details>summary{width:max-content;list-style:none;display:flex;align-items:center;gap:8px}.event-tools summary::-webkit-details-marker{display:none}.event-tools summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(-45deg)}.event-tools details[open]>summary::before{transform:rotate(45deg)}.event-tools svg{width:14px;height:14px}.admin-user,.import-item{border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}.admin-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.admin-grid>div{border:1px solid var(--line);padding:8px;border-radius:6px}.admin-user select{margin-top:5px}.import-item pre{white-space:pre-wrap;font-size:.8rem}.admin-user small{display:block;color:var(--mute)}@media(max-width:480px){.eh{padding:5px 8px}}
 .import-diff{width:100%;border-collapse:collapse;font-size:.85rem;table-layout:fixed}.import-diff td,.import-diff th{padding:5px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}.import-diff input{width:auto}.import-diff th:first-child{width:28px}.import-diff th:nth-child(2){width:23%}.import-diff .critical{background:#fff4df}.import-preview h3{margin:12px 0 4px;font-size:1rem}#dlg:has(#jtxt){width:min(850px,96vw)}
+.date-estimate{color:#855b12;background:#fff4df;border:1px solid #d6b77a;border-radius:4px;padding:0 5px;font-size:.78rem;font-weight:600}.date-confirm-field{display:flex;align-items:center;gap:8px}.date-confirm-field input{width:auto;margin:0}
 </style>
 </head>
 <body>
@@ -217,8 +218,8 @@ function card(e) {
   const chip = best && !["unlikely", "out"].includes(best) ? `<span class="chip" style="background:var(--${best})">${esc(STATUSES.find(([k]) => k === best)[1])}</span>` : "";
   return `<details class="event" data-id="${e.id}" ${S.openEv.has(e.id) ? "open" : ""}>
     <summary>
-      <div class="date" data-month="${d1.getMonth()+1}"><div class="day${multi ? " multi" : ""}">${d1.getDate()}${multi ? "–" + d2.getDate() : ""}</div><div class="mon">${mon}</div></div>
-      <div class="eh"><h2>${esc(e.name)}</h2><div class="sf event-location">${e.location ? `<span>${esc(e.location)}</span>` : ""}${chip}</div></div>
+      <div class="date" data-month="${d1.getMonth()+1}"><div class="day${multi ? " multi" : ""}">${e.date_confirmed===false?"~":""}${d1.getDate()}${multi ? "–" + d2.getDate() : ""}</div><div class="mon">${mon}</div></div>
+      <div class="eh"><h2>${esc(e.name)}</h2><div class="sf event-location">${e.location ? `<span>${esc(e.location)}</span>` : ""}${e.date_confirmed===false?'<span class="date-estimate">Termin szacunkowy</span>':""}${chip}</div></div>
       <div class="ec"><div class="event-types">${[...new Set(races.map(r=>r.type))].map(typeIcon).join("")}</div>${n ? `<span class="sf participant-count" title="Zapisani, chętni i prawdopodobni (łącznie, bez powtórzeń)">${n} ${usersIcon()}</span>` : ""}</div>
     </summary>
     <div class="body">
@@ -300,22 +301,23 @@ function normalize(raw) {
   return evs.map((e, i) => {
     const errors = [];
     if (!e.name) errors.push("brak nazwy");
+    if (Object.hasOwn(e,"date_confirmed") && typeof e.date_confirmed!=="boolean") errors.push("date_confirmed musi być true lub false");
     if (!ISO.test(e.event_date || "")) errors.push("zła data początku (RRRR-MM-DD)");
     const races = (e.races || []).map(r => ({
       name: r.name || null, type: TYPES[r.type] ? r.type : null, distance: r.distance || null,
       distance_km: num(r.distance_km), elevation_m: num(r.elevation_m) === null ? null : Math.round(num(r.elevation_m)),
-      race_date: ISO.test(r.race_date || "") ? r.race_date : (!e.end_date || e.end_date === e.event_date ? e.event_date : null), start_time: HM.test(r.start_time || "") ? r.start_time : null,
+      race_date: ISO.test(r.race_date || "") ? r.race_date : (e.date_confirmed !== false && (!e.end_date || e.end_date === e.event_date) ? e.event_date : null), start_time: HM.test(r.start_time || "") ? r.start_time : null,
       spots: SPOTS[r.spots] ? r.spots : "unknown", url: isUrl(r.url) ? r.url : null, notes: r.notes || null,
       fees: (Array.isArray(r.fees) ? r.fees : []).filter(x => x && x.fee).map(x => ({ fee: String(x.fee), until: ISO.test(x.until || "") ? x.until : null }))
     })).filter(r => r.name || r.distance);
     if (!races.length) errors.push("brak dystansów");
-    return { errors, races, ev: { name: e.name, event_date: e.event_date, end_date: ISO.test(e.end_date || "") ? e.end_date : null,
+    return { errors, races, ev: { name: e.name, event_date: e.event_date, date_confirmed: e.date_confirmed !== false, end_date: ISO.test(e.end_date || "") ? e.end_date : null,
       location: e.location || null, url: isUrl(e.url) ? e.url : null, description: e.description || null } };
   });
 }
 
 const normName=v=>String(v||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ł/g,"l").replace(/\b\d{4}\b/g,"").replace(/[^a-z0-9]+/g," ").trim();
-const eventLabel=e=>e.event_date+" · "+e.name+" · "+(e.location||"");
+const eventLabel=e=>(e.date_confirmed===false?"~":"")+e.event_date+" · "+e.name+" · "+(e.location||"");
 const raceLabel=r=>(r.name||"")+" "+(r.distance||"")+" "+(r.race_date||"")+" "+(r.type||"");
 function distanceKey(v){return String(v??"").toLowerCase().replace(/km\b/g,"").replace(/[×✕]/g,"x").replace(/,/g,".").replace(/\s+/g,"");}
 function raceMatches(a,b){
@@ -347,9 +349,9 @@ function openImport(){
  const races=x.races.flatMap((r,j)=>{const rid=el.querySelector('[data-race="'+j+'"]').value;if(rid==="skip")return [];if(!rid)return [r];const obj=pick(patch(x.rawRaces[j],r),S.races.find(q=>q.id===rid),"race"+j);return [{...obj,id:rid}];});
  return {p_event:ev,p_races:races,p_event_id:target?.id||null};
  }
- const labels={name:"Nazwa",event_date:"Data wydarzenia",end_date:"Data końca",location:"Miejscowość",url:"Link",description:"Opis",distance:"Dystans",distance_km:"Dystans (km)",race_date:"Data startu",start_time:"Godzina startu",spots:"Miejsca",type:"Typ",elevation_m:"Przewyższenie",notes:"Uwagi",fees:"Wpisowe"};
- const critical=new Set(["event_date","end_date","race_date","start_time","distance","distance_km","type"]);
- function display(k,v){if(v==null||v==="")return "—";if(k==="fees")return v.map(t=>t.fee+(t.until?" (do "+t.until+")":"")).join("\n")||"—";if(k==="spots")return SPOTS[v]||v;if(k==="type")return TYPES[v]||v;return String(v);}
+ const labels={name:"Nazwa",event_date:"Data wydarzenia",date_confirmed:"Termin potwierdzony",end_date:"Data końca",location:"Miejscowość",url:"Link",description:"Opis",distance:"Dystans",distance_km:"Dystans (km)",race_date:"Data startu",start_time:"Godzina startu",spots:"Miejsca",type:"Typ",elevation_m:"Przewyższenie",notes:"Uwagi",fees:"Wpisowe"};
+ const critical=new Set(["date_confirmed","event_date","end_date","race_date","start_time","distance","distance_km","type"]);
+ function display(k,v){if(k==="date_confirmed")return v===false?"Szacunkowy":"Potwierdzony";if(v==null||v==="")return "—";if(k==="fees")return v.map(t=>t.fee+(t.until?" (do "+t.until+")":"")).join("\n")||"—";if(k==="spots")return SPOTS[v]||v;if(k==="type")return TYPES[v]||v;return String(v);}
  function preview(i){
  const el=$("#ji"+i),p=payload(i),out=el.querySelector(".import-preview");
  if(!p){out.textContent="Pominięte";return;}
@@ -359,7 +361,7 @@ function openImport(){
  out.innerHTML=html;
  }
  $("#jcheck").onclick=()=>{try{const raw=JSON.parse($("#jtxt").value), arr=Array.isArray(raw)?raw:raw.events;items=normalize(raw).map((x,i)=>({...x,raw:arr[i],rawRaces:(arr[i].races||[]).filter(r=>r.name||r.distance)}));$("#jout").innerHTML=items.map((x,i)=>{if(x.errors.length)return '<p class="err">'+esc(x.errors.join(", "))+'</p>';const candidates=S.events.filter(e=>e.event_date===x.ev.event_date||normName(e.name)===normName(x.ev.name)||(e.url&&e.url===x.ev.url));return '<div class="import-item" id="ji'+i+'"><b>'+esc(eventLabel(x.ev))+'</b><label>Wydarzenie docelowe</label><select class="event-choice"><option value="skip">Pomiń</option><option value="">Dodaj nowe</option><optgroup label="Potencjalne dopasowania">'+options(candidates,eventLabel)+'</optgroup><optgroup label="Pozostałe">'+options(S.events.filter(e=>!candidates.includes(e)),eventLabel)+'</optgroup></select><div class="race-choices"></div><div class="import-preview"></div></div>';}).join("");items.forEach((x,i)=>{if(x.errors.length)return;const el=$("#ji"+i),exact=S.events.filter(e=>e.event_date===x.ev.event_date&&normName(e.name)===normName(x.ev.name)),possible=S.events.some(e=>e.event_date===x.ev.event_date||normName(e.name)===normName(x.ev.name)||(e.url&&e.url===x.ev.url));el.querySelector(".event-choice").value=exact.length===1?exact[0].id:possible?"skip":"";refresh(i);el.onchange=e=>{if(e.target.classList.contains("event-choice"))refresh(i);else if(e.target.matches("[data-race]"))preview(i);};});$("#jgo").disabled=false;$("#je").textContent="";}catch(e){$("#je").textContent=e.message;$("#jgo").disabled=true;}};
- $("#jgo").onclick=async()=>{let n=0;try{const ps=items.map((x,i)=>x.errors.length?null:payload(i,true)).filter(Boolean).map(p=>({...p,p_races:p.p_races.filter(r=>!r.id||Object.keys(r).length>1)})).filter(p=>!p.p_event_id||Object.keys(p.p_event).length||p.p_races.length);const ids=ps.map(p=>p.p_event_id).filter(Boolean);if(new Set(ids).size!==ids.length)throw Error("Powtórzone wydarzenie docelowe");const keys=ps.filter(p=>!p.p_event_id).map(p=>normName(p.p_event.name)+"|"+p.p_event.event_date);if(new Set(keys).size!==keys.length)throw Error("Powtórzone nowe wydarzenie");if(!ps.length){$("#je").textContent="Brak wybranych zmian.";return;}if(ps.some(p=>!p.p_event_id&&!p.p_races.length))throw Error("Nowe wydarzenie wymaga dystansu");for(const p of ps){const ids=p.p_races.map(r=>r.id).filter(Boolean);if(new Set(ids).size!==ids.length)throw Error("Powtórzony dystans docelowy");}if($("#jout").querySelector(".critical input:checked")&&!confirm("Wybrano zmianę daty, godziny, dystansu lub typu. Potwierdzasz?"))return;if(!confirm("Importować "+ps.length+" wydarzeń?"))return;dlg.dataset.busy="1";dlg.querySelectorAll("button,select,textarea,input").forEach(e=>e.disabled=true);for(const p of ps){checkResult(await sb.rpc("admin_import_event",p));n++;}dlg.close();await load();}catch(e){$("#je").textContent="Zapisano "+n+": "+e.message;await load();dlg.querySelectorAll("button,select,textarea,input").forEach(e=>e.disabled=false);$("#jgo").disabled=true;}finally{delete dlg.dataset.busy;}};
+ $("#jgo").onclick=async()=>{let n=0;try{const ps=items.map((x,i)=>x.errors.length?null:payload(i,true)).filter(Boolean).map(p=>({...p,p_races:p.p_races.filter(r=>!r.id||Object.keys(r).length>1)})).filter(p=>!p.p_event_id||Object.keys(p.p_event).length||p.p_races.length);const ids=ps.map(p=>p.p_event_id).filter(Boolean);if(new Set(ids).size!==ids.length)throw Error("Powtórzone wydarzenie docelowe");const keys=ps.filter(p=>!p.p_event_id).map(p=>normName(p.p_event.name)+"|"+p.p_event.event_date);if(new Set(keys).size!==keys.length)throw Error("Powtórzone nowe wydarzenie");if(!ps.length){$("#je").textContent="Brak wybranych zmian.";return;}if(ps.some(p=>!p.p_event_id&&!p.p_races.length))throw Error("Nowe wydarzenie wymaga dystansu");for(const p of ps){const ids=p.p_races.map(r=>r.id).filter(Boolean);if(new Set(ids).size!==ids.length)throw Error("Powtórzony dystans docelowy");}if($("#jout").querySelector(".critical input:checked")&&!confirm("Wybrano zmianę terminu, potwierdzenia terminu, godziny, dystansu lub typu. Potwierdzasz?"))return;if(!confirm("Importować "+ps.length+" wydarzeń?"))return;dlg.dataset.busy="1";dlg.querySelectorAll("button,select,textarea,input").forEach(e=>e.disabled=true);for(const p of ps){checkResult(await sb.rpc("admin_import_event",p));n++;}dlg.close();await load();}catch(e){$("#je").textContent="Zapisano "+n+": "+e.message;await load();dlg.querySelectorAll("button,select,textarea,input").forEach(e=>e.disabled=false);$("#jgo").disabled=true;}finally{delete dlg.dataset.busy;}};
 }
 function openMerge(){
  const dlg=$("#dlg"), opts=S.events.map(e=>'<option value="'+e.id+'">'+esc(eventLabel(e))+'</option>').join("");dlg.innerHTML='<h2>Scal wydarzenia</h2><label>Źródłowe (zostanie usunięte)</label><select id="ms"><option value="">Wybierz</option>'+opts+'</select><label>Docelowe (pozostanie)</label><select id="mt"><option value="">Wybierz</option>'+opts+'</select><div id="mm"></div><label>Konflikty deklaracji</label><select id="mc"><option value="target">Zachowaj docelowe</option><option value="source">Zachowaj źródłowe</option></select><p class="err" id="me"></p><div class="row"><button id="mx">Anuluj</button><button class="primary" id="mg" disabled>Scal</button></div>';dlg.showModal();
@@ -371,7 +373,7 @@ function openForm(e = {}) {
   const races = e.id ? S.races.filter(r => r.event_id === e.id).map(r => ({...r, start_time: (r.start_time || "").slice(0, 5)})) : [{}];
   const f = (n, label, type = "text", ph = "", req = "") => `<label>${label}</label><input name="${n}" type="${type}" placeholder="${ph}" ${req} value="${esc(e[n])}">`;
   dlg.innerHTML = `<form method="dialog" id="f"><h2>${e.id ? "Edytuj wydarzenie" : "Dodaj wydarzenie"}</h2>
-    ${f("name", "Nazwa", "text", "", "required")}${f("event_date", "Pierwszy dzień", "date", "", "required")}${f("end_date", "Ostatni dzień (jeśli kilka dni)", "date")}
+    ${f("name", "Nazwa", "text", "", "required")}${f("event_date", "Pierwszy dzień", "date", "", "required")}${f("end_date", "Ostatni dzień (jeśli kilka dni)", "date")}<label class="date-confirm-field"><input type="checkbox" name="date_confirmed" ${e.date_confirmed!==false?"checked":""}> Termin potwierdzony</label>
     ${f("location", "Miejscowość", "text", "np. Lądek-Zdrój")}${f("url", "Strona wydarzenia", "url", "https://")}
     <label>Opis</label><textarea name="description" rows="3">${esc(e.description)}</textarea>
     <h2 style="font-size:1.4rem;margin:18px 0 0">Dystanse</h2>
@@ -385,6 +387,7 @@ function openForm(e = {}) {
   $("#f").onsubmit = async ev => {
     ev.preventDefault();
     const fd = Object.fromEntries(new FormData(ev.target));
+    fd.date_confirmed = ev.target.elements.date_confirmed.checked;
     Object.keys(fd).forEach(k => { if (fd[k] === "") fd[k] = null; });
     const rows = [...ev.target.querySelectorAll(".rf")].map(el => {
       const data = {}; el.querySelectorAll("[data-k]").forEach(i => data[i.dataset.k] = i.value || null);
