@@ -79,7 +79,7 @@ dialog input,dialog select,dialog textarea{width:100%;font:inherit;padding:6px 8
 .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 .err{color:var(--out)}
 @media(max-width:480px){details.event>summary{grid-template-columns:60px 1fr auto auto}.day{font-size:1.9rem}.day.multi{font-size:1.45rem}.who b{min-width:100%}}
-a{color:var(--green)}.sf,.facts,.who{color:#495c66}.race>summary::before,details.event>summary::after{font-size:1.25rem}.race>summary{align-items:center}.race-type{display:inline-flex;vertical-align:middle;align-items:center;position:relative;cursor:help;flex:none}.race-type svg{display:block;width:24px;height:24px}.eh h2 .race-type svg{width:26px;height:26px}.eh h2 .race-type{margin-left:4px}.eh h2{overflow-wrap:anywhere}.race-type:focus-visible{outline:2px solid currentColor}.race-type[data-show]::after{content:attr(aria-label);position:absolute;top:100%;left:0;background:#12222b;color:white;padding:4px 8px;border-radius:4px;white-space:nowrap;z-index:5;font-size:12px}.eh .sf{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.fee-warning{color:#9a580c}button:disabled{opacity:.55;cursor:wait}.race h3{display:flex;align-items:center;gap:5px}@media(max-width:480px){header{flex-wrap:wrap}.me{flex-wrap:wrap}.eh{padding:8px}.ec{max-width:95px}.chip{white-space:normal;text-align:center}.body{padding:10px}.rf .g{grid-template-columns:repeat(2,minmax(0,1fr))}}
+a{color:var(--green)}.sf,.facts,.who{color:#495c66}.race>summary::before,details.event>summary::after{font-size:1.25rem}.race>summary{align-items:center}.race-type{display:inline-flex;vertical-align:middle;align-items:center;position:relative;cursor:help;flex:none}.race-type svg{display:block;width:24px;height:24px}.eh h2 .race-type svg{width:26px;height:26px}.eh h2 .race-type{margin-left:4px;top:-2px}.participant-count{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.participant-count svg{width:16px;height:16px;flex:none}.race-distance{display:inline-flex;align-items:center;gap:4px;vertical-align:middle}.eh h2{overflow-wrap:anywhere}.race-type:focus-visible{outline:2px solid currentColor}.race-type[data-show]::after{content:attr(aria-label);position:absolute;top:100%;left:0;background:#12222b;color:white;padding:4px 8px;border-radius:4px;white-space:nowrap;z-index:5;font-size:12px}.eh .sf{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.fee-warning{color:#9a580c}button:disabled{opacity:.55;cursor:wait}.race h3{display:flex;align-items:center;gap:5px}@media(max-width:480px){header{flex-wrap:wrap}.me{flex-wrap:wrap}.eh{padding:8px}.ec{max-width:95px}.chip{white-space:normal;text-align:center}.body{padding:10px}.rf .g{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -173,11 +173,12 @@ function render() {
 const fmt = (d, o) => new Date(d + "T00:00").toLocaleDateString("pl-PL", o);
 const isUrl = u => /^https?:\/\//.test(u || "");
 
+function usersIcon() { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>'; }
 function raceHtml(r) {
   const mine = S.rsvps.find(x => x.race_id === r.id && x.user_id === S.me.user_id)?.status;
   const when = [r.race_date ? fmt(r.race_date, {weekday:"short", day:"numeric", month:"short"}) : "", (r.start_time || "").slice(0, 5)].filter(Boolean).join(" ");
   const fee = currentFee(r.fees);
-  const facts = [ r.name ? r.distance : "", TRAILY.includes(r.type) && r.elevation_m ? "↑ " + r.elevation_m + " m" : "", when].filter(Boolean).map(esc).join(" · ") + (fee ? ` · wpisowe <strong>${esc(fee)}</strong>${feeWarning(r.fees)}` : "");
+  const facts = [ r.name && r.distance ? `<span class="race-distance">${esc(r.distance)}${typeIcon(r.type)}</span>` : "", TRAILY.includes(r.type) && r.elevation_m ? esc("↑ " + r.elevation_m + " m") : "", esc(when)].filter(Boolean).join(" · ") + (fee ? ` · wpisowe <strong>${esc(fee)}</strong>${feeWarning(r.fees)}` : "");
   const going = S.counts[r.id] || 0;
   const who = STATUSES.map(([k, label]) => {
     const people = S.rsvps.filter(x => x.race_id === r.id && x.status === k).map(x => S.users[x.user_id]).filter(Boolean);
@@ -185,8 +186,8 @@ function raceHtml(r) {
   }).join("");
   const myLabel = STATUSES.find(([k]) => k === mine)?.[1];
   return `<details class="race" data-id="${r.id}" ${S.open.has(r.id) ? "open" : ""}>
-    <summary><h3>${esc(r.name || r.distance || "Bieg")}${typeIcon(r.type)}</h3><span class="sf">${facts}</span>
-      <span class="badge s-${r.spots}">${SPOTS[r.spots]}</span>${going ? `<span class="sf" title="Zapisani, chętni i prawdopodobni">👥 ${going}</span>` : ""}
+    <summary><h3>${esc(r.name || r.distance || "Bieg")}${!r.name || !r.distance ? typeIcon(r.type) : ""}</h3><span class="sf">${facts}</span>
+      <span class="badge s-${r.spots}">${SPOTS[r.spots]}</span>${going ? `<span class="sf participant-count" title="Zapisani, chętni i prawdopodobni">${going} ${usersIcon()}</span>` : ""}
       ${mine ? `<span class="chip" style="background:var(--${mine})">${esc(myLabel)}</span>` : ""}</summary>
     <div class="race-body">
       ${r.notes ? `<p class="desc">${esc(r.notes)}</p>` : ""}
@@ -211,7 +212,7 @@ function card(e) {
     <summary>
       <div class="date" data-month="${d1.getMonth()+1}"><div class="day${multi ? " multi" : ""}">${d1.getDate()}${multi ? "–" + d2.getDate() : ""}</div><div class="mon">${mon}</div></div>
       <div class="eh"><h2>${esc(e.name)} ${[...new Set(races.map(r=>r.type))].map(typeIcon).join("")}</h2><span class="sf">${esc(e.location)}</span></div>
-      <div class="ec">${n ? `<span class="sf" title="Zapisani, chętni i prawdopodobni (łącznie, bez powtórzeń)">👥 ${n}</span>` : ""}${chip}</div>
+      <div class="ec">${n ? `<span class="sf participant-count" title="Zapisani, chętni i prawdopodobni (łącznie, bez powtórzeń)">${n} ${usersIcon()}</span>` : ""}${chip}</div>
     </summary>
     <div class="body">
       ${e.description ? `<details class="more"><summary>Opis</summary><p class="desc">${esc(e.description)}</p></details>` : ""}
