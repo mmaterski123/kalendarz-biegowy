@@ -32,7 +32,7 @@ details.event>summary::after{content:"▸";color:var(--mute);padding:0 12px}deta
 .ec{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.ec .chip{margin-left:0}
 details.event[open]>summary{border-bottom:1px solid var(--line)}
 :root{--month-1:#3F607E;--month-2:#4B7185;--month-3:#61834F;--month-4:#74903E;--month-5:#84963B;--month-6:#A3983D;--month-7:#B49B3D;--month-8:#B48A3C;--month-9:#A97540;--month-10:#995B3C;--month-11:#85483C;--month-12:#485D7D}
-.date{background:var(--date-bg,var(--ink));color:#fff;text-align:center;padding:12px 4px}
+.date{align-self:stretch;display:flex;flex-direction:column;justify-content:center;background:var(--date-bg,var(--ink));color:#fff;text-align:center;padding:12px 4px}
 .date[data-month="1"]{--date-bg:var(--month-1)}
 .date[data-month="2"]{--date-bg:var(--month-2)}
 .date[data-month="3"]{--date-bg:var(--month-3)}
@@ -59,7 +59,7 @@ details.event[open]>summary{border-bottom:1px solid var(--line)}
 .who{font-size:.9rem;color:var(--mute)}
 .who div{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
 .race{border-top:1px solid var(--line);margin-top:4px}
-.race>summary{list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:8px 0;cursor:pointer}
+.race>summary{list-style:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:8px 0;cursor:pointer}.race-main{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-width:0}.race-meta{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.race-meta .badge{white-space:nowrap}.race-meta .chip{margin-left:0}.race-main h3{max-width:100%;overflow-wrap:anywhere}@media(max-width:480px){.race>summary{column-gap:6px}.race-meta .badge{padding:0 4px;font-size:.75rem}}
 .race>summary::-webkit-details-marker{display:none}
 .race>summary::before{content:"▸";color:var(--mute)}.race[open]>summary::before{content:"▾"}
 .sf{color:var(--mute);font-size:.9rem}
@@ -136,7 +136,9 @@ async function load() {
     S.pending = me.is_admin ? (us.data || []).filter(u => !u.approved) : [];
     S.counts = {}; S.evCounts = {};
     (ic.data || []).forEach(x => { if (x.rc) S.counts[x.rc] = x.n; else S.evCounts[x.ev] = x.n; });
-    if (me.is_admin) { const em = checkResult(await sb.from("user_emails").select("*")); if(version!==loadVersion)return; S.emails = Object.fromEntries((em.data || []).map(x => [x.user_id, x.email])); }
+    S.emails = {};
+    if (me.is_admin && S.pending.length) { const em = await sb.from("user_emails").select("*"); if(version!==loadVersion)return; if(em.error) console.warn("Optional user_emails lookup failed:", em.error.message); else S.emails = Object.fromEntries((em.data || []).map(x => [x.user_id, x.email])); }
+    if (S.error.startsWith("Błąd odczytu:")) S.error = "";
   }
   render();
   maybeWelcome();
@@ -186,9 +188,9 @@ function raceHtml(r) {
   }).join("");
   const myLabel = STATUSES.find(([k]) => k === mine)?.[1];
   return `<details class="race" data-id="${r.id}" ${S.open.has(r.id) ? "open" : ""}>
-    <summary><h3>${esc(r.name || r.distance || "Bieg")}${!r.name || !r.distance ? typeIcon(r.type) : ""}</h3><span class="sf">${facts}</span>
+    <summary><div class="race-main"><h3>${esc(r.name || r.distance || "Bieg")}${!r.name || !r.distance ? typeIcon(r.type) : ""}</h3><span class="sf">${facts}</span></div><div class="race-meta">
       <span class="badge s-${r.spots}">${SPOTS[r.spots]}</span>${going ? `<span class="sf participant-count" title="Zapisani, chętni i prawdopodobni">${going} ${usersIcon()}</span>` : ""}
-      ${mine ? `<span class="chip" style="background:var(--${mine})">${esc(myLabel)}</span>` : ""}</summary>
+      ${mine ? `<span class="chip" style="background:var(--${mine})">${esc(myLabel)}</span>` : ""}</div></summary>
     <div class="race-body">
       ${r.notes ? `<p class="desc">${esc(r.notes)}</p>` : ""}
       ${isUrl(r.url) ? `<p><a href="${esc(r.url)}" target="_blank" rel="noopener">Zapisy</a></p>` : ""}
