@@ -23,9 +23,15 @@ button.primary{background:var(--green);border-color:var(--green);color:#fff;font
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #1f6feb;outline-offset:2px}
 .bar{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap}
 .bar label{font-size:.9rem;color:var(--mute)}
-.event{background:var(--card);border-radius:10px;display:grid;grid-template-columns:84px 1fr;margin-bottom:14px;overflow:hidden;border:1px solid var(--line)}
+.event{background:var(--card);border-radius:10px;margin-bottom:10px;overflow:hidden;border:1px solid var(--line)}
+details.event>summary{display:grid;grid-template-columns:72px 1fr auto auto;align-items:center;cursor:pointer;list-style:none}
+details.event>summary::-webkit-details-marker{display:none}
+details.event>summary::after{content:"▸";color:var(--mute);padding:0 12px}details.event[open]>summary::after{content:"▾"}
+.eh{min-width:0;padding:8px 12px}.eh h2{margin:0;font-size:1.45rem;line-height:1.1}.eh .sf{display:block}
+.ec{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.ec .chip{margin-left:0}
+details.event[open]>summary{border-bottom:1px solid var(--line)}
 .date{background:var(--ink);color:#fff;text-align:center;padding:12px 4px}
-.day{font-size:2.8rem;line-height:1}
+.day{font-size:2.2rem;line-height:1}
 .mon{font-size:.9rem}
 .body{padding:14px 16px;min-width:0}
 .body h2{margin:0 0 2px;font-size:1.6rem;line-height:1.1}
@@ -38,7 +44,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .rsvp button[aria-pressed=true]{color:#fff;font-weight:600}
 .who{font-size:.9rem;color:var(--mute)}
 .who div{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
-.race{border-top:1px solid var(--line);padding:12px 0 4px;margin-top:12px}.race h3{margin:0;font:700 1.3rem/1.1 "Barlow Condensed",sans-serif}.day.multi{font-size:2.1rem}.rf{border:1px solid var(--line);border-radius:8px;margin:10px 0;padding:4px 10px 10px}.rf .g{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}dialog{max-height:92vh;overflow:auto}.tier{display:flex;gap:6px;margin:4px 0}.tier input{flex:1;min-width:0}.tier button{padding:0 10px}
+.race{border-top:1px solid var(--line);margin-top:4px}
+.race>summary{list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:8px 0;cursor:pointer}
+.race>summary::-webkit-details-marker{display:none}
+.race>summary::before{content:"▸";color:var(--mute)}.race[open]>summary::before{content:"▾"}
+.sf{color:var(--mute);font-size:.9rem}
+.chip{margin-left:auto;font-size:.8rem;font-weight:600;color:#fff;border-radius:999px;padding:0 10px}
+.race-body{padding:0 0 8px 18px}
+details.more{margin:6px 0}details.more>summary{cursor:pointer;color:var(--mute);font-size:.9rem}.race h3{margin:0;font:700 1.3rem/1.1 "Barlow Condensed",sans-serif}.day.multi{font-size:1.7rem}.rf{border:1px solid var(--line);border-radius:8px;margin:10px 0;padding:4px 10px 10px}.rf .g{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}dialog{max-height:92vh;overflow:auto}.tier{display:flex;gap:6px;margin:4px 0}.tier input{flex:1;min-width:0}.tier button{padding:0 10px}
 .who b{color:var(--ink);font-weight:600;min-width:140px}
 .who span{display:inline-flex;align-items:center;gap:4px;margin-right:6px}
 .owner{margin-top:8px;display:flex;gap:8px}
@@ -51,7 +64,7 @@ dialog label{display:block;margin:10px 0 2px;font-weight:600;font-size:.9rem}
 dialog input,dialog select,dialog textarea{width:100%;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
 .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 .err{color:var(--out)}
-@media(max-width:480px){.event{grid-template-columns:64px 1fr}.day{font-size:2.2rem}.who b{min-width:100%}}
+@media(max-width:480px){details.event>summary{grid-template-columns:60px 1fr auto auto}.day{font-size:1.9rem}.day.multi{font-size:1.45rem}.who b{min-width:100%}}
 </style>
 </head>
 <body>
@@ -74,7 +87,7 @@ const STATUSES = [
   ["out", "Odpadam"]
 ];
 const SPOTS = {open:"Są miejsca",few:"Ostatnie miejsca",full:"Brak miejsc",unknown:"Miejsca: brak info"};
-const S = {races:[],session:null,me:null,events:[],rsvps:[],users:{},pending:[],past:false,error:""};
+const S = {open:new Set(),openEv:new Set(),counts:{},evCounts:{},races:[],session:null,me:null,events:[],rsvps:[],users:{},pending:[],past:false,error:""};
 const $ = s => document.querySelector(s);
 const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const avatar = u => u?.avatar_url ? `<img class="av" src="${esc(u.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<img class="av" alt="">`;
@@ -86,19 +99,23 @@ async function load() {
   const uid = S.session.user.id;
   const { data: me } = await sb.from("allowed_users").select("*").eq("user_id", uid).maybeSingle();
   S.me = me;
-  if (me?.approved) {
-    const [ev, rs, rc, us] = await Promise.all([
+  if (me) {
+    const [ev, rs, rc, us, ic] = await Promise.all([
       sb.from("events").select("*").order("event_date"),
       sb.from("rsvps").select("*"),
       sb.from("event_races").select("*"),
-      sb.from("allowed_users").select("*")
+      sb.from("allowed_users").select("*"),
+      sb.rpc("interest_counts")
     ]);
     S.events = ev.data || []; S.rsvps = rs.data || []; S.races = rc.data || [];
     S.users = Object.fromEntries((us.data || []).filter(u => u.approved).map(u => [u.user_id, u]));
     S.pending = me.is_admin ? (us.data || []).filter(u => !u.approved) : [];
+    S.counts = {}; S.evCounts = {};
+    (ic.data || []).forEach(x => { if (x.rc) S.counts[x.rc] = x.n; else S.evCounts[x.ev] = x.n; });
     if (me.is_admin) { const em = await sb.from("user_emails").select("*"); S.emails = Object.fromEntries((em.data || []).map(x => [x.user_id, x.email])); }
   }
   render();
+  maybeWelcome();
 }
 
 function render() {
@@ -108,24 +125,25 @@ function render() {
       <button class="primary" id="login">Zaloguj przez Google</button></div>`;
     return;
   }
-  if (!S.me?.approved) {
-    app.innerHTML = `<div class="center"><h1>Czekasz na zatwierdzenie</h1>
-      <p>Twoje konto jest zalogowane, ale admin musi Cię jeszcze dopuścić. Spróbuj ponownie później.</p>
-      <button id="logout">Wyloguj</button></div>`;
+  if (!S.me) {
+    app.innerHTML = `<div class="center"><h1>Chwileczkę…</h1><p>Twoje konto jest jeszcze zakładane. Odśwież stronę za moment.</p><button id="logout">Wyloguj</button></div>`;
     return;
   }
+  const ok = S.me.approved;
   const today = new Date().toISOString().slice(0, 10);
-  document.title = (S.pending.length ? `(${S.pending.length}) ` : "") + "Kalendarz biegowy";
+  document.title = (S.pending.length ? `(${S.pending.length}) ` : "") + "Kalendarz biegowy β";
   const list = S.events.filter(e => S.past || (e.end_date || e.event_date) >= today);
   app.innerHTML = `
     <header><h1>Kalendarz biegowy</h1>
-    ${S.pending.length ? `<button class="primary" id="pend">Do zatwierdzenia: ${S.pending.length}</button>` : ""}
-    <div class="me">${avatar(S.me)}<span>${esc(S.me.name)}</span><button id="logout">Wyloguj</button></div></header>
-    <div class="bar"><span><button class="primary" id="add">Dodaj wydarzenie</button> ${S.me.is_admin ? `<button id="imp">Import JSON</button>` : ""}</span>
+      ${S.pending.length ? `<button class="primary" id="pend">Do zatwierdzenia: ${S.pending.length}</button>` : ""}
+      <div class="me">${avatar(S.me)}<span>${esc(S.me.name)}</span><button id="logout">Wyloguj</button></div></header>
+    ${ok ? "" : `<div class="panel"><b>Czekasz na zatwierdzenie.</b> Możesz przeglądać wydarzenia i zaznaczać swoje statusy, ale inni zobaczą je dopiero po zatwierdzeniu Twojego konta przez admina.</div>`}
+    <div class="bar"><span>${ok ? `<button class="primary" id="add">Dodaj wydarzenie</button> ` : ""}${S.me.is_admin ? `<button id="imp">Import JSON</button>` : ""}</span>
       <label><input type="checkbox" id="past" ${S.past ? "checked" : ""}> Pokaż minione</label></div>
     ${S.error ? `<p class="err">${esc(S.error)}</p>` : ""}
     ${list.length ? list.map(card).join("") : `<div class="panel center">Brak wydarzeń. Dodaj pierwsze.</div>`}`;
 }
+
 
 const fmt = (d, o) => new Date(d + "T00:00").toLocaleDateString("pl-PL", o);
 const isUrl = u => /^https?:\/\//.test(u || "");
@@ -135,15 +153,22 @@ function raceHtml(r) {
   const when = [r.race_date ? fmt(r.race_date, {weekday:"short", day:"numeric", month:"short"}) : "", (r.start_time || "").slice(0, 5)].filter(Boolean).join(" ");
   const fee = currentFee(r.fees);
   const facts = [TYPES[r.type], r.name ? r.distance : "", TRAILY.includes(r.type) && r.elevation_m ? "↑ " + r.elevation_m + " m" : "", when, fee ? "wpisowe " + fee : ""].filter(Boolean).map(esc).join(" · ");
+  const going = S.counts[r.id] || 0;
   const who = STATUSES.map(([k, label]) => {
     const people = S.rsvps.filter(x => x.race_id === r.id && x.status === k).map(x => S.users[x.user_id]).filter(Boolean);
     return people.length ? `<div><b>${label} (${people.length})</b>${people.map(u => `<span>${avatar(u)}${esc(u.name)}</span>`).join("")}</div>` : "";
   }).join("");
-  return `<section class="race"><h3>${esc(r.name || r.distance || "Bieg")}</h3>
-    <p class="facts">${facts} <span class="badge s-${r.spots}">${SPOTS[r.spots]}</span>${isUrl(r.url) ? ` <a href="${esc(r.url)}" target="_blank" rel="noopener">Zapisy</a>` : ""}</p>${r.notes ? `<p class="desc">${esc(r.notes)}</p>` : ""}
-    <div class="rsvp" role="group" aria-label="Twój status: ${esc(r.name || r.distance)}">${STATUSES.map(([k, l]) =>
-      `<button data-rsvp="${r.id}" data-status="${k}" aria-pressed="${mine === k}" style="${mine === k ? `background:var(--${k});border-color:var(--${k})` : ""}">${l}</button>`).join("")}</div>
-    <div class="who">${who}</div></section>`;
+  const myLabel = STATUSES.find(([k]) => k === mine)?.[1];
+  return `<details class="race" data-id="${r.id}" ${S.open.has(r.id) ? "open" : ""}>
+    <summary><h3>${esc(r.name || r.distance || "Bieg")}</h3><span class="sf">${facts}</span>
+      <span class="badge s-${r.spots}">${SPOTS[r.spots]}</span>${going ? `<span class="sf" title="Zapisani, chętni i prawdopodobni">👥 ${going}</span>` : ""}
+      ${mine ? `<span class="chip" style="background:var(--${mine})">${esc(myLabel)}</span>` : ""}</summary>
+    <div class="race-body">
+      ${r.notes ? `<p class="desc">${esc(r.notes)}</p>` : ""}
+      ${isUrl(r.url) ? `<p><a href="${esc(r.url)}" target="_blank" rel="noopener">Zapisy</a></p>` : ""}
+      <div class="rsvp" role="group" aria-label="Twój status: ${esc(r.name || r.distance)}">${STATUSES.map(([k, l]) =>
+        `<button data-rsvp="${r.id}" data-status="${k}" aria-pressed="${mine === k}" style="${mine === k ? `background:var(--${k});border-color:var(--${k})` : ""}">${l}</button>`).join("")}</div>
+      ${S.me.approved ? `<div class="who">${who}</div>` : `<p class="who">Kto idzie, zobaczysz po zatwierdzeniu konta.</p>`}</div></details>`;
 }
 
 function card(e) {
@@ -153,16 +178,24 @@ function card(e) {
   const d1 = new Date(e.event_date + "T00:00"), d2 = multi ? new Date(e.end_date + "T00:00") : d1;
   const mon = fmt(e.event_date, {month:"short"}) + (d2.getMonth() !== d1.getMonth() ? "–" + fmt(e.end_date, {month:"short"}) : "") + " " + d2.getFullYear();
   const canEdit = e.created_by === S.me.user_id || S.me.is_admin;
-  return `<article class="event">
-    <div class="date"><div class="day${multi ? " multi" : ""}">${d1.getDate()}${multi ? "–" + d2.getDate() : ""}</div><div class="mon">${mon}</div></div>
-    <div class="body"><h2>${esc(e.name)}</h2>
-      ${e.location ? `<p class="facts">${esc(e.location)}</p>` : ""}
-      ${e.description ? `<p class="desc">${esc(e.description)}</p>` : ""}
+  const n = S.evCounts[e.id] || 0;
+  const ids = races.map(r => r.id);
+  const best = STATUSES.map(([k]) => k).find(k => S.rsvps.some(x => ids.includes(x.race_id) && x.user_id === S.me.user_id && x.status === k));
+  const chip = best && !["unlikely", "out"].includes(best) ? `<span class="chip" style="background:var(--${best})">${esc(STATUSES.find(([k]) => k === best)[1])}</span>` : "";
+  return `<details class="event" data-id="${e.id}" ${S.openEv.has(e.id) ? "open" : ""}>
+    <summary>
+      <div class="date"><div class="day${multi ? " multi" : ""}">${d1.getDate()}${multi ? "–" + d2.getDate() : ""}</div><div class="mon">${mon}</div></div>
+      <div class="eh"><h2>${esc(e.name)}</h2>${e.location ? `<span class="sf">${esc(e.location)}</span>` : ""}</div>
+      <div class="ec">${n ? `<span class="sf" title="Zapisani, chętni i prawdopodobni (łącznie, bez powtórzeń)">👥 ${n}</span>` : ""}${chip}</div>
+    </summary>
+    <div class="body">
+      ${e.description ? `<details class="more"><summary>Opis</summary><p class="desc">${esc(e.description)}</p></details>` : ""}
       ${isUrl(e.url) ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">Strona wydarzenia</a>` : ""}
       ${races.map(raceHtml).join("")}
       ${canEdit ? `<div class="owner"><button data-edit="${e.id}">Edytuj</button><button data-del="${e.id}">Usuń</button></div>` : ""}
-    </div></article>`;
+    </div></details>`;
 }
+
 
 const TYPES = {trail:"Trail", uliczny:"Uliczny", nw:"Nordic walking", sztafeta_uliczna:"Sztafeta uliczna", sztafeta_trailowa:"Sztafeta trailowa"};
 const TRAILY = ["trail", "sztafeta_trailowa"];
@@ -185,7 +218,7 @@ function raceRow(r = {}) {
     ${i("name", "Nazwa biegu", "text", "np. Złoty Maraton")}${i("distance", "Dystans (opis)", "text", "np. 45 km")}
     ${i("distance_km", "Dystans w km", "number", "np. 45")}
     <div><label>Typ</label><select data-k="type"><option value="">—</option>${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${r.type === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
-    ${i("race_date", "Dzień", "date")}${i("start_time", "Godzina startu", "time")}
+    <div class="rd"><label>Dzień</label><select data-k="race_date" data-v="${esc(r.race_date)}"></select></div>${i("start_time", "Godzina startu", "time")}
     <div class="elev"${TRAILY.includes(r.type) ? "" : " hidden"}>${i("elevation_m", "Przewyższenie (m)", "number", "np. 2500")}</div>
     <div><label>Miejsca</label><select data-k="spots">${Object.entries(SPOTS).map(([k, v]) =>
       `<option value="${k}" ${(r.spots || "unknown") === k ? "selected" : ""}>${v}</option>`).join("")}</select></div></div>
@@ -210,7 +243,7 @@ function normalize(raw) {
     const races = (e.races || []).map(r => ({
       name: r.name || null, type: TYPES[r.type] ? r.type : null, distance: r.distance || null,
       distance_km: num(r.distance_km), elevation_m: num(r.elevation_m) === null ? null : Math.round(num(r.elevation_m)),
-      race_date: ISO.test(r.race_date || "") ? r.race_date : null, start_time: HM.test(r.start_time || "") ? r.start_time : null,
+      race_date: ISO.test(r.race_date || "") ? r.race_date : (!e.end_date || e.end_date === e.event_date ? e.event_date : null), start_time: HM.test(r.start_time || "") ? r.start_time : null,
       spots: SPOTS[r.spots] ? r.spots : "unknown", url: isUrl(r.url) ? r.url : null, notes: r.notes || null,
       fees: (Array.isArray(r.fees) ? r.fees : []).filter(x => x && x.fee).map(x => ({ fee: String(x.fee), until: ISO.test(x.until || "") ? x.until : null }))
     })).filter(r => r.name || r.distance);
@@ -270,6 +303,8 @@ function openForm(e = {}) {
     <button type="button" id="addRace">Dodaj dystans</button><p class="err" id="ferr"></p>
     <div class="row"><button type="button" id="cancel">Anuluj</button><button class="primary" type="submit">Zapisz</button></div></form>`;
   dlg.showModal();
+  syncDays($("#f"));
+  $("#f").addEventListener("change", ev => { if (["event_date", "end_date"].includes(ev.target.name)) syncDays(ev.currentTarget); });
   $("#cancel").onclick = () => dlg.close();
   $("#f").onsubmit = async ev => {
     ev.preventDefault();
@@ -300,25 +335,14 @@ function openForm(e = {}) {
 document.addEventListener("click", async ev => {
   const t = ev.target.closest("button"); if (!t) return;
   if (t.id === "login") {
-  const { error } = await sb.auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      redirectTo: location.origin + location.pathname,
-      queryParams: {
-        access_type: "online",
-        prompt: "select_account"
-      }
-    }
-  });
-  if (error) {
-    S.error = "Błąd logowania: " + error.message;
-    render();
+    const { error } = await sb.auth.signInWithOAuth({ provider: "google",
+      options: { redirectTo: location.origin + location.pathname, queryParams: { access_type: "online", prompt: "select_account" } } });
+    if (error) { S.error = "Błąd logowania: " + error.message; render(); }
   }
-}
   else if (t.id === "logout") { await sb.auth.signOut(); S.me = null; }
   else if (t.id === "add") openForm();
   else if (t.id === "pend") openPending();
-  else if (t.id === "addRace") $("#races").insertAdjacentHTML("beforeend", raceRow());
+  else if (t.id === "addRace") { $("#races").insertAdjacentHTML("beforeend", raceRow()); syncDays($("#f")); }
   else if (t.dataset.rm) t.closest(".rf").remove();
   else if (t.dataset.addtier) t.closest(".rf").querySelector(".tiers").insertAdjacentHTML("beforeend", tierRow());
   else if (t.dataset.rmtier) t.closest(".tier").remove();
@@ -344,13 +368,63 @@ function openPending() {
   dlg.showModal();
   $("#pclose").onclick = () => dlg.close();
 }
+function maybeWelcome() {
+  if (!S.me || $("#dlg").open) return;
+  const want = S.me.approved ? "approved" : "pending", key = "welcome:" + S.me.user_id;
+  if (S.welcomed === want) return;
+  S.welcomed = want;
+  let st = null; try { st = localStorage.getItem(key); } catch {}
+  if (st === want) return;
+  try { localStorage.setItem(key, want); } catch {}
+  if (want === "approved" && st !== "pending") return;
+  const first = esc((S.me.name || "").split(" ")[0]);
+  const dlg = $("#dlg");
+  dlg.innerHTML = want === "pending"
+    ? `<h2>Witaj, ${first}!</h2>
+       <p>Masz już dostęp do kalendarza: możesz przeglądać wydarzenia i zaznaczać swoje statusy.</p>
+       <p>Twoje konto czeka jeszcze na zatwierdzenie przez admina. Do tego czasu widzisz tylko, ile osób jest zainteresowanych danym biegiem, bez nazwisk, a inni nie widzą Twoich statusów.</p>
+       <p>Po zatwierdzeniu zobaczysz, kto się wybiera, a Twoje statusy staną się widoczne dla znajomych. Zajrzyj tu później.</p>
+       <div class="row"><button class="primary" id="wok">Rozumiem</button></div>`
+    : `<h2>Konto zatwierdzone, ${first}!</h2>
+       <p>Teraz widzisz, kto z grupy wybiera się na poszczególne biegi, a znajomi widzą Twoje statusy.</p>
+       <div class="row"><button class="primary" id="wok">Super</button></div>`;
+  dlg.showModal();
+  $("#wok").onclick = () => dlg.close();
+}
 async function pollPending() {
-  if (!S.me?.is_admin || document.hidden) return;
-  const { data } = await sb.from("allowed_users").select("user_id").eq("approved", false);
-  if ((data || []).length !== S.pending.length) load();
+  if (!S.me || document.hidden) return;
+  if (S.me.is_admin) {
+    const { data } = await sb.from("allowed_users").select("user_id").eq("approved", false);
+    if ((data || []).length !== S.pending.length) load();
+  } else if (!S.me.approved) {
+    const { data } = await sb.from("allowed_users").select("approved").eq("user_id", S.me.user_id).maybeSingle();
+    if (data?.approved) load();
+  }
 }
 setInterval(pollPending, 60000);
 document.addEventListener("visibilitychange", pollPending);
+function dayOptions(from, to, sel) {
+  if (!from) return `<option value="">Najpierw podaj datę wydarzenia</option>`;
+  const end = to && to > from ? to : from, opts = [];
+  for (let d = new Date(from + "T00:00"); d <= new Date(end + "T00:00"); d.setDate(d.getDate() + 1)) {
+    const v = d.toLocaleDateString("sv-SE");
+    opts.push(`<option value="${v}" ${v === sel ? "selected" : ""}>${fmt(v, {weekday:"short", day:"numeric", month:"short"})}</option>`);
+  }
+  return (end > from ? `<option value="">— wybierz dzień —</option>` : "") + opts.join("");
+}
+function syncDays(form) {
+  const from = form.elements.event_date.value, to = form.elements.end_date.value || from;
+  form.querySelectorAll(".rf").forEach(el => {
+    const sel = el.querySelector('[data-k="race_date"]');
+    sel.innerHTML = dayOptions(from, to, sel.value || sel.dataset.v);
+    el.querySelector(".rd").hidden = !from || to <= from;
+  });
+}
+document.addEventListener("toggle", ev => {
+  const d = ev.target, set = d.classList?.contains("race") ? S.open : d.classList?.contains("event") ? S.openEv : null;
+  if (!set) return;
+  d.open ? set.add(d.dataset.id) : set.delete(d.dataset.id);
+}, true);
 </script>
 </body>
 </html>
