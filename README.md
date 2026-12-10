@@ -31,3 +31,9 @@ Wersja produkcyjna znajduje się w `index.html`, a wersja testowa w `beta/index.
 Konfiguracja backendu i migracje są utrzymywane oddzielnie. Repozytorium frontendu nie stanowi kompletnej instrukcji samodzielnego wdrożenia.
 
 Projekt hobbystyczny, rozwijany na potrzeby społeczności biegowej.
+
+---
+
+**By runners, for runners.**
+
+Michał Materski & ChatGPT
