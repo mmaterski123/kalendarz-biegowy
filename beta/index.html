@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kalendarz biegowy β</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9eef1;--card:#fff;--ink:#12222b;--mute:#5d6e78;--line:#d3dce1;--green:#1e5b45;
+--signed:#1e5b45;--keen:#2f8f6b;--likely:#5f7f1c;--maybe:#b7791f;--unlikely:#6b7a83;--out:#a63d40}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif}
+h1,h2,.day{font-family:"Barlow Condensed",sans-serif;font-weight:700}
+main{max-width:760px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;gap:12px;padding:12px 0 20px}
+header h1{font-size:2rem;margin:0;flex:1;line-height:1}
+.me{display:flex;align-items:center;gap:8px;font-size:.9rem}
+img.av{width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--line)}
+button,.btn{font:inherit;cursor:pointer;border:1px solid var(--ink);background:transparent;color:var(--ink);padding:6px 12px;border-radius:6px}
+button.primary{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #1f6feb;outline-offset:2px}
+.bar{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap}
+.bar label{font-size:.9rem;color:var(--mute)}
+.event{background:var(--card);border-radius:10px;display:grid;grid-template-columns:84px 1fr;margin-bottom:14px;overflow:hidden;border:1px solid var(--line)}
+.date{background:var(--ink);color:#fff;text-align:center;padding:12px 4px}
+.day{font-size:2.8rem;line-height:1}
+.mon{font-size:.9rem}
+.body{padding:14px 16px;min-width:0}
+.body h2{margin:0 0 2px;font-size:1.6rem;line-height:1.1}
+.facts{color:var(--mute);margin:0 0 6px}
+.badge{display:inline-block;padding:0 8px;border-radius:4px;font-size:.85rem;font-weight:600;border:1px solid currentColor}
+.s-open{color:var(--green)}.s-few{color:var(--maybe)}.s-full{color:var(--out)}.s-unknown{color:var(--unlikely)}
+.desc{margin:8px 0;white-space:pre-line;max-width:70ch}
+.rsvp{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.rsvp button{font-size:.88rem;padding:4px 10px;border-radius:999px;border-color:var(--line)}
+.rsvp button[aria-pressed=true]{color:#fff;font-weight:600}
+.who{font-size:.9rem;color:var(--mute)}
+.who div{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
+.race{border-top:1px solid var(--line);margin-top:4px}
+.race>summary{list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:8px 0;cursor:pointer}
+.race>summary::-webkit-details-marker{display:none}
+.race>summary::before{content:"▸";color:var(--mute)}.race[open]>summary::before{content:"▾"}
+.sf{color:var(--mute);font-size:.9rem}
+.chip{margin-left:auto;font-size:.8rem;font-weight:600;color:#fff;border-radius:999px;padding:0 10px}
+.race-body{padding:0 0 8px 18px}
+details.more{margin:6px 0}details.more>summary{cursor:pointer;color:var(--mute);font-size:.9rem}.race h3{margin:0;font:700 1.3rem/1.1 "Barlow Condensed",sans-serif}.day.multi{font-size:2.1rem}.rf{border:1px solid var(--line);border-radius:8px;margin:10px 0;padding:4px 10px 10px}.rf .g{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}dialog{max-height:92vh;overflow:auto}.tier{display:flex;gap:6px;margin:4px 0}.tier input{flex:1;min-width:0}.tier button{padding:0 10px}
+.who b{color:var(--ink);font-weight:600;min-width:140px}
+.who span{display:inline-flex;align-items:center;gap:4px;margin-right:6px}
+.owner{margin-top:8px;display:flex;gap:8px}
+.owner button{font-size:.85rem;padding:2px 10px;border-color:var(--line)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.center{text-align:center;padding:48px 16px}
+dialog{border:none;border-radius:10px;padding:20px;width:min(520px,94vw)}
+dialog::backdrop{background:#12222b99}
+dialog label{display:block;margin:10px 0 2px;font-weight:600;font-size:.9rem}
+dialog input,dialog select,dialog textarea{width:100%;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.err{color:var(--out)}
+@media(max-width:480px){.event{grid-template-columns:64px 1fr}.day{font-size:2.2rem}.who b{min-width:100%}}
+</style>
+</head>
+<body>
+<main id="app"><p class="center">Ładowanie…</p></main>
+<dialog id="dlg"></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// === KONFIGURACJA: wklej z Supabase → Project Settings → API ===
+const SUPABASE_URL = "https://tedpejlgoihadwodhkip.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_XOYjaSYvk_S1T8lotpzyIA_3icurGUM";
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const STATUSES = [
+  ["signed", "Zapisany/a"],
+  ["keen", "Chętnie"],
+  ["likely", "Prawdopodobnie"],
+  ["maybe", "Może"],
+  ["unlikely", "Raczej nie"],
+  ["out", "Odpadam"]
+];
+const SPOTS = {open:"Są miejsca",few:"Ostatnie miejsca",full:"Brak miejsc",unknown:"Miejsca: brak info"};
+const S = {open:new Set(),races:[],session:null,me:null,events:[],rsvps:[],users:{},pending:[],past:false,error:""};
+const $ = s => document.querySelector(s);
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const avatar = u => u?.avatar_url ? `<img class="av" src="${esc(u.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<img class="av" alt="">`;
+
+sb.auth.onAuthStateChange((_e, session) => { S.session = session; load(); });
+
+async function load() {
+  if (!S.session) return render();
+  const uid = S.session.user.id;
+  const { data: me } = await sb.from("allowed_users").select("*").eq("user_id", uid).maybeSingle();
+  S.me = me;
+  if (me?.approved) {
+    const [ev, rs, rc, us] = await Promise.all([
+      sb.from("events").select("*").order("event_date"),
+      sb.from("rsvps").select("*"),
+      sb.from("event_races").select("*"),
+      sb.from("allowed_users").select("*")
+    ]);
+    S.events = ev.data || []; S.rsvps = rs.data || []; S.races = rc.data || [];
+    S.users = Object.fromEntries((us.data || []).filter(u => u.approved).map(u => [u.user_id, u]));
+    S.pending = me.is_admin ? (us.data || []).filter(u => !u.approved) : [];
+    if (me.is_admin) { const em = await sb.from("user_emails").select("*"); S.emails = Object.fromEntries((em.data || []).map(x => [x.user_id, x.email])); }
+  }
+  render();
+}
+
+function render() {
+  const app = $("#app");
+  if (!S.session) {
+    app.innerHTML = `<div class="center"><h1>Kalendarz biegowy</h1><p>Biegi, na które wybierają się znajomi.</p>
+      <button class="primary" id="login">Zaloguj przez Google</button></div>`;
+    return;
+  }
+  if (!S.me?.approved) {
+    app.innerHTML = `<div class="center"><h1>Czekasz na zatwierdzenie</h1>
+      <p>Twoje konto jest zalogowane, ale admin musi Cię jeszcze dopuścić. Spróbuj ponownie później.</p>
+      <button id="logout">Wyloguj</button></div>`;
+    return;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  document.title = (S.pending.length ? `(${S.pending.length}) ` : "") + "Kalendarz biegowy β";
+  const list = S.events.filter(e => S.past || (e.end_date || e.event_date) >= today);
+  app.innerHTML = `
+    <header><h1>Kalendarz biegowy</h1>
+      ${S.pending.length ? `<button class="primary" id="pend">Do zatwierdzenia: ${S.pending.length}</button>` : ""}<div class="me">${avatar(S.me)}<span>${esc(S.me.name)}</span><button id="logout">Wyloguj</button></div></header>
+    <div class="bar"><span><button class="primary" id="add">Dodaj wydarzenie</button> ${S.me.is_admin ? `<button id="imp">Import JSON</button>` : ""}</span>
+      <label><input type="checkbox" id="past" ${S.past ? "checked" : ""}> Pokaż minione</label></div>
+    ${S.error ? `<p class="err">${esc(S.error)}</p>` : ""}
+    ${list.length ? list.map(card).join("") : `<div class="panel center">Brak wydarzeń. Dodaj pierwsze.</div>`}`;
+}
+
+const fmt = (d, o) => new Date(d + "T00:00").toLocaleDateString("pl-PL", o);
+const isUrl = u => /^https?:\/\//.test(u || "");
+
+function raceHtml(r) {
+  const mine = S.rsvps.find(x => x.race_id === r.id && x.user_id === S.me.user_id)?.status;
+  const when = [r.race_date ? fmt(r.race_date, {weekday:"short", day:"numeric", month:"short"}) : "", (r.start_time || "").slice(0, 5)].filter(Boolean).join(" ");
+  const fee = currentFee(r.fees);
+  const facts = [TYPES[r.type], r.name ? r.distance : "", TRAILY.includes(r.type) && r.elevation_m ? "↑ " + r.elevation_m + " m" : "", when, fee ? "wpisowe " + fee : ""].filter(Boolean).map(esc).join(" · ");
+  const going = S.rsvps.filter(x => x.race_id === r.id && ["signed", "keen", "likely"].includes(x.status)).length;
+  const who = STATUSES.map(([k, label]) => {
+    const people = S.rsvps.filter(x => x.race_id === r.id && x.status === k).map(x => S.users[x.user_id]).filter(Boolean);
+    return people.length ? `<div><b>${label} (${people.length})</b>${people.map(u => `<span>${avatar(u)}${esc(u.name)}</span>`).join("")}</div>` : "";
+  }).join("");
+  const myLabel = STATUSES.find(([k]) => k === mine)?.[1];
+  return `<details class="race" data-id="${r.id}" ${S.open.has(r.id) ? "open" : ""}>
+    <summary><h3>${esc(r.name || r.distance || "Bieg")}</h3><span class="sf">${facts}</span>
+      <span class="badge s-${r.spots}">${SPOTS[r.spots]}</span>${going ? `<span class="sf" title="Zapisani, chętni i prawdopodobni">👥 ${going}</span>` : ""}
+      ${mine ? `<span class="chip" style="background:var(--${mine})">${esc(myLabel)}</span>` : ""}</summary>
+    <div class="race-body">
+      ${r.notes ? `<p class="desc">${esc(r.notes)}</p>` : ""}
+      ${isUrl(r.url) ? `<p><a href="${esc(r.url)}" target="_blank" rel="noopener">Zapisy</a></p>` : ""}
+      <div class="rsvp" role="group" aria-label="Twój status: ${esc(r.name || r.distance)}">${STATUSES.map(([k, l]) =>
+        `<button data-rsvp="${r.id}" data-status="${k}" aria-pressed="${mine === k}" style="${mine === k ? `background:var(--${k});border-color:var(--${k})` : ""}">${l}</button>`).join("")}</div>
+      <div class="who">${who}</div></div></details>`;
+}
+
+function card(e) {
+  const races = S.races.filter(r => r.event_id === e.id).sort((a, b) =>
+    (a.race_date || e.event_date).localeCompare(b.race_date || e.event_date) || (a.start_time || "").localeCompare(b.start_time || ""));
+  const multi = e.end_date && e.end_date !== e.event_date;
+  const d1 = new Date(e.event_date + "T00:00"), d2 = multi ? new Date(e.end_date + "T00:00") : d1;
+  const mon = fmt(e.event_date, {month:"short"}) + (d2.getMonth() !== d1.getMonth() ? "–" + fmt(e.end_date, {month:"short"}) : "") + " " + d2.getFullYear();
+  const canEdit = e.created_by === S.me.user_id || S.me.is_admin;
+  return `<article class="event">
+    <div class="date"><div class="day${multi ? " multi" : ""}">${d1.getDate()}${multi ? "–" + d2.getDate() : ""}</div><div class="mon">${mon}</div></div>
+    <div class="body"><h2>${esc(e.name)}</h2>
+      ${e.location ? `<p class="facts">${esc(e.location)}</p>` : ""}
+      ${e.description ? `<details class="more"><summary>Opis</summary><p class="desc">${esc(e.description)}</p></details>` : ""}
+      ${isUrl(e.url) ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">Strona wydarzenia</a>` : ""}
+      ${races.map(raceHtml).join("")}
+      ${canEdit ? `<div class="owner"><button data-edit="${e.id}">Edytuj</button><button data-del="${e.id}">Usuń</button></div>` : ""}
+    </div></article>`;
+}
+
+const TYPES = {trail:"Trail", uliczny:"Uliczny", nw:"Nordic walking", sztafeta_uliczna:"Sztafeta uliczna", sztafeta_trailowa:"Sztafeta trailowa"};
+const TRAILY = ["trail", "sztafeta_trailowa"];
+
+function currentFee(fees) {
+  const t = (fees || []).filter(x => x.fee).sort((a, b) => (a.until || "9999").localeCompare(b.until || "9999"));
+  if (!t.length) return "";
+  const today = new Date().toLocaleDateString("sv-SE");
+  const x = t.find(x => !x.until || x.until >= today);
+  return x ? x.fee + (x.until ? " (do " + fmt(x.until, {day:"numeric", month:"numeric"}) + ")" : "") : t[t.length - 1].fee + " (po terminie)";
+}
+
+function tierRow(t = {}) {
+  return `<div class="tier"><input data-f="fee" placeholder="np. 150 zł" value="${esc(t.fee)}" aria-label="Wpisowe"><input data-f="until" type="date" value="${esc(t.until)}" aria-label="Obowiązuje do"><button type="button" data-rmtier="1" aria-label="Usuń próg">×</button></div>`;
+}
+
+function raceRow(r = {}) {
+  const i = (k, label, type = "text", ph = "") => `<div><label>${label}</label><input data-k="${k}" type="${type}"${type === "number" ? ' step="any"' : ""} placeholder="${ph}" value="${esc(r[k])}"></div>`;
+  return `<fieldset class="rf" data-id="${esc(r.id)}"><div class="g">
+    ${i("name", "Nazwa biegu", "text", "np. Złoty Maraton")}${i("distance", "Dystans (opis)", "text", "np. 45 km")}
+    ${i("distance_km", "Dystans w km", "number", "np. 45")}
+    <div><label>Typ</label><select data-k="type"><option value="">—</option>${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${r.type === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+    <div class="rd"><label>Dzień</label><select data-k="race_date" data-v="${esc(r.race_date)}"></select></div>${i("start_time", "Godzina startu", "time")}
+    <div class="elev"${TRAILY.includes(r.type) ? "" : " hidden"}>${i("elevation_m", "Przewyższenie (m)", "number", "np. 2500")}</div>
+    <div><label>Miejsca</label><select data-k="spots">${Object.entries(SPOTS).map(([k, v]) =>
+      `<option value="${k}" ${(r.spots || "unknown") === k ? "selected" : ""}>${v}</option>`).join("")}</select></div></div>
+    <label>Wpisowe: progi cenowe (od najwcześniejszego, pole daty = obowiązuje do)</label>
+    <div class="tiers">${(r.fees?.length ? r.fees : [{}]).map(tierRow).join("")}</div>
+    <button type="button" data-addtier="1">Dodaj próg</button>
+    ${i("url", "Link do zapisów", "url", "https://")}
+    <label>Uwagi</label><textarea data-k="notes" rows="2">${esc(r.notes)}</textarea>
+    <button type="button" data-rm="1" style="margin-top:8px">Usuń ten dystans</button></fieldset>`;
+}
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/, HM = /^\d{2}:\d{2}$/;
+const num = v => v === null || v === undefined || v === "" || !Number.isFinite(+v) ? null : +v;
+
+function normalize(raw) {
+  const evs = Array.isArray(raw) ? raw : raw.events;
+  if (!Array.isArray(evs)) throw new Error('Brak tablicy "events".');
+  return evs.map((e, i) => {
+    const errors = [];
+    if (!e.name) errors.push("brak nazwy");
+    if (!ISO.test(e.event_date || "")) errors.push("zła data początku (RRRR-MM-DD)");
+    const races = (e.races || []).map(r => ({
+      name: r.name || null, type: TYPES[r.type] ? r.type : null, distance: r.distance || null,
+      distance_km: num(r.distance_km), elevation_m: num(r.elevation_m) === null ? null : Math.round(num(r.elevation_m)),
+      race_date: ISO.test(r.race_date || "") ? r.race_date : (!e.end_date || e.end_date === e.event_date ? e.event_date : null), start_time: HM.test(r.start_time || "") ? r.start_time : null,
+      spots: SPOTS[r.spots] ? r.spots : "unknown", url: isUrl(r.url) ? r.url : null, notes: r.notes || null,
+      fees: (Array.isArray(r.fees) ? r.fees : []).filter(x => x && x.fee).map(x => ({ fee: String(x.fee), until: ISO.test(x.until || "") ? x.until : null }))
+    })).filter(r => r.name || r.distance);
+    if (!races.length) errors.push("brak dystansów");
+    return { errors, races, ev: { name: e.name, event_date: e.event_date, end_date: ISO.test(e.end_date || "") ? e.end_date : null,
+      location: e.location || null, url: isUrl(e.url) ? e.url : null, description: e.description || null } };
+  });
+}
+
+function openImport() {
+  const dlg = $("#dlg");
+  dlg.innerHTML = `<h2>Import wydarzeń (JSON)</h2>
+    <textarea id="jtxt" rows="10" placeholder='{"events":[...]}' style="width:100%;font-family:monospace"></textarea>
+    <div id="jout" class="who" style="margin-top:8px"></div>
+    <div class="row"><button type="button" id="jcancel">Zamknij</button><button type="button" id="jcheck">Sprawdź</button><button type="button" class="primary" id="jgo" disabled>Importuj</button></div>`;
+  dlg.showModal();
+  let ready = [];
+  $("#jcancel").onclick = () => dlg.close();
+  $("#jcheck").onclick = () => {
+    $("#jgo").disabled = true; ready = [];
+    try {
+      const items = normalize(JSON.parse($("#jtxt").value));
+      const key = e => (e.name || "").trim().toLowerCase() + "|" + e.event_date;
+      const have = new Set(S.events.map(key));
+      $("#jout").innerHTML = items.map(x => {
+        if (x.errors.length) return `<div>✗ ${esc(x.ev.name || "?")}: ${esc(x.errors.join(", "))}</div>`;
+        if (have.has(key(x.ev))) return `<div>⏭ ${esc(x.ev.name)}: już istnieje, pominięte</div>`;
+        ready.push(x);
+        return `<div>✓ ${esc(x.ev.name)}: ${x.races.length} dystansów</div>`;
+      }).join("");
+      $("#jgo").disabled = !ready.length;
+    } catch (err) { $("#jout").innerHTML = `<div class="err">Błąd: ${esc(err.message)}</div>`; }
+  };
+  $("#jgo").onclick = async () => {
+    let n = 0, err = "";
+    for (const x of ready) {
+      const r = await sb.from("events").insert(x.ev).select("id").single();
+      if (r.error) { err = r.error.message; break; }
+      const q = await sb.from("event_races").insert(x.races.map(k => ({ ...k, event_id: r.data.id })));
+      if (q.error) { err = q.error.message; await sb.from("events").delete().eq("id", r.data.id); break; }
+      n++;
+    }
+    dlg.close(); S.error = err ? `Zaimportowano ${n}, błąd: ${err}` : ""; load();
+  };
+}
+
+function openForm(e = {}) {
+  const dlg = $("#dlg");
+  const races = e.id ? S.races.filter(r => r.event_id === e.id).map(r => ({...r, start_time: (r.start_time || "").slice(0, 5)})) : [{}];
+  const f = (n, label, type = "text", ph = "", req = "") => `<label>${label}</label><input name="${n}" type="${type}" placeholder="${ph}" ${req} value="${esc(e[n])}">`;
+  dlg.innerHTML = `<form method="dialog" id="f"><h2>${e.id ? "Edytuj wydarzenie" : "Dodaj wydarzenie"}</h2>
+    ${f("name", "Nazwa", "text", "", "required")}${f("event_date", "Pierwszy dzień", "date", "", "required")}${f("end_date", "Ostatni dzień (jeśli kilka dni)", "date")}
+    ${f("location", "Miejscowość", "text", "np. Lądek-Zdrój")}${f("url", "Strona wydarzenia", "url", "https://")}
+    <label>Opis</label><textarea name="description" rows="3">${esc(e.description)}</textarea>
+    <h2 style="font-size:1.4rem;margin:18px 0 0">Dystanse</h2>
+    <div id="races">${races.map(raceRow).join("")}</div>
+    <button type="button" id="addRace">Dodaj dystans</button><p class="err" id="ferr"></p>
+    <div class="row"><button type="button" id="cancel">Anuluj</button><button class="primary" type="submit">Zapisz</button></div></form>`;
+  dlg.showModal();
+  syncDays($("#f"));
+  $("#f").addEventListener("change", ev => { if (["event_date", "end_date"].includes(ev.target.name)) syncDays(ev.currentTarget); });
+  $("#cancel").onclick = () => dlg.close();
+  $("#f").onsubmit = async ev => {
+    ev.preventDefault();
+    const fd = Object.fromEntries(new FormData(ev.target));
+    Object.keys(fd).forEach(k => { if (fd[k] === "") fd[k] = null; });
+    const rows = [...ev.target.querySelectorAll(".rf")].map(el => {
+      const data = {}; el.querySelectorAll("[data-k]").forEach(i => data[i.dataset.k] = i.value || null);
+      data.fees = [...el.querySelectorAll(".tier")].map(t => ({ fee: t.querySelector("[data-f=fee]").value.trim(), until: t.querySelector("[data-f=until]").value || null })).filter(x => x.fee);
+      return { id: el.dataset.id, data };
+    }).filter(r => r.data.name || r.data.distance);
+    if (!rows.length) { $("#ferr").textContent = "Dodaj przynajmniej jeden dystans (nazwa albo dystans)."; return; }
+    let id = e.id, error;
+    if (id) ({ error } = await sb.from("events").update(fd).eq("id", id));
+    else { const r = await sb.from("events").insert(fd).select("id").single(); error = r.error; id = r.data?.id; }
+    if (!error) {
+      const keep = rows.map(r => r.id).filter(Boolean);
+      const del = S.races.filter(r => r.event_id === id && !keep.includes(r.id)).map(r => r.id);
+      if (del.length) ({ error } = await sb.from("event_races").delete().in("id", del));
+      for (const r of rows) {
+        if (error) break;
+        ({ error } = r.id ? await sb.from("event_races").update(r.data).eq("id", r.id) : await sb.from("event_races").insert({ ...r.data, event_id: id }));
+      }
+    }
+    dlg.close(); S.error = error ? "Nie udało się zapisać: " + error.message : ""; load();
+  };
+}
+
+document.addEventListener("click", async ev => {
+  const t = ev.target.closest("button"); if (!t) return;
+  if (t.id === "login") {
+    const { error } = await sb.auth.signInWithOAuth({ provider: "google",
+      options: { redirectTo: location.origin + location.pathname, queryParams: { access_type: "online", prompt: "select_account" } } });
+    if (error) { S.error = "Błąd logowania: " + error.message; render(); }
+  }
+  else if (t.id === "logout") { await sb.auth.signOut(); S.me = null; }
+  else if (t.id === "add") openForm();
+  else if (t.id === "pend") openPending();
+  else if (t.id === "addRace") { $("#races").insertAdjacentHTML("beforeend", raceRow()); syncDays($("#f")); }
+  else if (t.dataset.rm) t.closest(".rf").remove();
+  else if (t.dataset.addtier) t.closest(".rf").querySelector(".tiers").insertAdjacentHTML("beforeend", tierRow());
+  else if (t.dataset.rmtier) t.closest(".tier").remove();
+  else if (t.id === "imp") openImport();
+  else if (t.dataset.edit) openForm(S.events.find(e => e.id === t.dataset.edit));
+  else if (t.dataset.del) { if (confirm("Usunąć to wydarzenie?")) { await sb.from("events").delete().eq("id", t.dataset.del); load(); } }
+  else if (t.dataset.approve) { await sb.from("allowed_users").update({ approved: true }).eq("user_id", t.dataset.approve); $("#dlg").close(); await load(); if (S.pending.length) openPending(); }
+  else if (t.dataset.rsvp) {
+    const cur = S.rsvps.find(r => r.race_id === t.dataset.rsvp && r.user_id === S.me.user_id);
+    const { error } = cur?.status === t.dataset.status
+      ? await sb.from("rsvps").delete().eq("race_id", t.dataset.rsvp).eq("user_id", S.me.user_id)
+      : await sb.from("rsvps").upsert({ race_id: t.dataset.rsvp, user_id: S.me.user_id, status: t.dataset.status });
+    S.error = error ? "Nie udało się zapisać statusu: " + error.message : ""; load();
+  }
+});
+document.addEventListener("change", ev => { if (ev.target.id === "past") { S.past = ev.target.checked; render(); }
+  else if (ev.target.dataset.k === "type") ev.target.closest(".rf").querySelector(".elev").hidden = !TRAILY.includes(ev.target.value); });
+function openPending() {
+  const dlg = $("#dlg");
+  dlg.innerHTML = `<h2>Do zatwierdzenia</h2>${S.pending.map(u =>
+    `<p style="display:flex;align-items:center;gap:8px;margin:8px 0">${avatar(u)}<span style="flex:1">${esc(u.name || "Bez nazwy")}${S.emails?.[u.user_id] ? ` <small>${esc(S.emails[u.user_id])}</small>` : ""}</span><button class="primary" data-approve="${u.user_id}">Zatwierdź</button></p>`).join("") || "<p>Nikogo nie ma w kolejce.</p>"}
+    <div class="row"><button type="button" id="pclose">Zamknij</button></div>`;
+  dlg.showModal();
+  $("#pclose").onclick = () => dlg.close();
+}
+async function pollPending() {
+  if (!S.me?.is_admin || document.hidden) return;
+  const { data } = await sb.from("allowed_users").select("user_id").eq("approved", false);
+  if ((data || []).length !== S.pending.length) load();
+}
+setInterval(pollPending, 60000);
+document.addEventListener("visibilitychange", pollPending);
+function dayOptions(from, to, sel) {
+  if (!from) return `<option value="">Najpierw podaj datę wydarzenia</option>`;
+  const end = to && to > from ? to : from, opts = [];
+  for (let d = new Date(from + "T00:00"); d <= new Date(end + "T00:00"); d.setDate(d.getDate() + 1)) {
+    const v = d.toLocaleDateString("sv-SE");
+    opts.push(`<option value="${v}" ${v === sel ? "selected" : ""}>${fmt(v, {weekday:"short", day:"numeric", month:"short"})}</option>`);
+  }
+  return (end > from ? `<option value="">— wybierz dzień —</option>` : "") + opts.join("");
+}
+function syncDays(form) {
+  const from = form.elements.event_date.value, to = form.elements.end_date.value || from;
+  form.querySelectorAll(".rf").forEach(el => {
+    const sel = el.querySelector('[data-k="race_date"]');
+    sel.innerHTML = dayOptions(from, to, sel.value || sel.dataset.v);
+    el.querySelector(".rd").hidden = !from || to <= from;
+  });
+}
+document.addEventListener("toggle", ev => {
+  const d = ev.target; if (!d.classList?.contains("race")) return;
+  d.open ? S.open.add(d.dataset.id) : S.open.delete(d.dataset.id);
+}, true);
+</script>
+</body>
+</html>
