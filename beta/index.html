@@ -236,7 +236,7 @@ function card(e) {
   return `<details class="event" data-id="${e.id}" ${S.openEv.has(e.id) ? "open" : ""}>
     <summary>
       <div class="date" data-month="${d1.getMonth()+1}"><div class="day${multi ? " multi" : ""}">${e.date_confirmed===false?"~":""}${d1.getDate()}${multi ? "–" + d2.getDate() : ""}</div><div class="mon">${mon}</div></div>
-      <div class="eh"><h2>${esc(e.name)}</h2><div class="sf event-location">${e.location ? `<span>${esc(e.location)}</span>` : ""}${e.date_confirmed===false?'<span class="date-estimate">Termin szacunkowy</span>':""}${chip}${overlaps.length?`<span class="collision" title="${esc(overlaps.map(x=>x.name).join("; "))}">⚠ ${overlaps.length} ${overlaps.length===1?"inne wydarzenie":"innych wydarzeń"}</span>`:""}</div></div>
+      <div class="eh"><h2>${esc(e.name)}</h2><div class="sf event-location">${e.location ? `<span>${esc(e.location)}</span>` : ""}${e.date_confirmed===false?'<span class="date-estimate">Termin szacunkowy</span>':""}${chip}${overlaps.length?`<span class="collision" title="${esc(overlaps.map(x=>x.name).join("; "))}">⚠ ${overlaps.length} ${overlaps.length===1?"inne wydarzenie":overlaps.length%10>=2&&overlaps.length%10<=4&&!(overlaps.length%100>=12&&overlaps.length%100<=14)?"inne wydarzenia":"innych wydarzeń"}</span>`:""}</div></div>
       <div class="ec"><div class="event-types">${[...new Set(races.map(r=>r.type))].map(typeIcon).join("")}</div>${n ? `<span class="sf participant-count" title="Zapisani, chętni i prawdopodobni (łącznie, bez powtórzeń)">${n} ${usersIcon()}</span>` : ""}</div>
     </summary>
     <div class="body">
