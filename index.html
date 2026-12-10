@@ -4,7 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kalendarz biegowy</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/x-icon" href="assets/icons/standard/favicon.ico" data-seasonal-icon="favicon.ico">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/icons/standard/favicon-16.png" data-seasonal-icon="favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/standard/favicon-32.png" data-seasonal-icon="favicon-32.png">
+<link rel="apple-touch-icon" type="image/png" sizes="180x180" href="assets/icons/standard/apple-touch-icon.png" data-seasonal-icon="apple-touch-icon.png">
+<script>(()=>{const now=new Date();const month=now.getMonth()+1,day=now.getDate();const theme=month===12&&day>=24?"christmas":month===1&&day===1?"new-year":"standard";document.querySelectorAll("link[data-seasonal-icon]").forEach(link=>{link.href="assets/icons/"+theme+"/"+link.dataset.seasonalIcon;});})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
